@@ -52,6 +52,12 @@ world file; changing a seed or size does not regenerate an existing world.
 An external database stores TShock account and character data, **not world files**;
 world persistence remains necessary with every database mode.
 
+Vanilla's launcher applies `worldpath=/config/worlds` through a private runtime
+configuration copy so older servers also save generated worlds on the volume.
+The original `serverconfig.txt` is retained. Vanilla 1.4.6 additionally uses the
+two missing OpenSSL compatibility libraries from the checksum-pinned official
+1.4.6.1 archive; its server executable remains 1.4.6.
+
 Expose the server with `service.type: LoadBalancer` or `NodePort` as appropriate
 for your cluster. `service.port` controls the service port; `server.port` controls
 the game process. Public access, DNS, and load balancer allocation are the cluster

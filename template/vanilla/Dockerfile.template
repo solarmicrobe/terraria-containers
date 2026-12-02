@@ -9,6 +9,13 @@ RUN mkdir /tmp/terraria && cd /tmp/terraria \
     && unzip -q server.zip && mv */Linux /vanilla \
     && cp */Windows/serverconfig.txt /vanilla/serverconfig-default.txt \
     && chmod +x /vanilla/TerrariaServer* && rm -rf /tmp/terraria
+%%NATIVE_LIBRARIES%%
+# Fail the build if a bundled networking library cannot load its dependencies.
+RUN if [ -f /vanilla/lib64/libGNS_Wrapper.so ]; then \
+      ldd /vanilla/lib64/libGNS_Wrapper.so > /tmp/native-dependencies \
+      && cat /tmp/native-dependencies \
+      && ! grep -q 'not found' /tmp/native-dependencies; \
+    fi
 COPY run-vanilla.sh supervise.sh /vanilla/
 RUN chmod +x /vanilla/run-vanilla.sh /vanilla/supervise.sh \
     && mkdir -p '/root/My Games/Terraria' /config/worlds \

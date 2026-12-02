@@ -2,7 +2,7 @@ apiVersion: v2
 name: terraria
 description: Version-matched vanilla Terraria and TShock servers
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "1.4.4.7"
 kubeVersion: ">=1.25.0-0"
 sources:

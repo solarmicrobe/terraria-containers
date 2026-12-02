@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import shlex
 ROOT = Path(__file__).resolve().parent.parent
 
 def version_key(version):
@@ -28,6 +29,11 @@ def load_manifest(path=None):
             raise ValueError('Vanilla and Terraria versions must match')
         if not re.fullmatch('[a-f0-9]{64}', r.get('sha256') or ''):
             raise ValueError(f'Missing/invalid SHA256 for {flavor} {r["version"]}')
+        if bundle := r.get('nativeLibraries'):
+            if flavor != 'vanilla' or not bundle['url'].startswith('https://') or not re.fullmatch('[a-f0-9]{64}', bundle['sha256']):
+                raise ValueError('Native library bundles require vanilla, HTTPS, and a SHA256')
+            if not bundle['files'] or any(not re.fullmatch(r'[0-9]+/Linux/lib64/lib(?:ssl|crypto)\.so\.1\.1', name) for name in bundle['files']):
+                raise ValueError('Only explicit upstream OpenSSL compatibility libraries may be extracted')
         if not r['url'].startswith('https://') or r['architecture'] != 'amd64':
             raise ValueError('Require HTTPS artifacts and upstream-verified amd64 packaging')
         if type(r['imageRevision']) is not int or r['imageRevision'] < 1:
@@ -64,8 +70,17 @@ def generated_files(data):
     for r in data['releases']:
         flavor = r['flavor']
         destination = ROOT / 'containers' / flavor / r['version']
+        native_libraries = ''
+        if bundle := r.get('nativeLibraries'):
+            # Extract only the missing libraries, never another version's server.
+            native_libraries = ("RUN mkdir /tmp/native-libraries && cd /tmp/native-libraries \\\n"
+                f"    && curl -fLsS --retry 3 {shlex.quote(bundle['url'])} -o libraries.zip \\\n"
+                f"    && echo '{bundle['sha256']}  libraries.zip' | sha256sum -c - \\\n"
+                f"    && unzip -j libraries.zip {' '.join(shlex.quote(name) for name in bundle['files'])} -d /vanilla/lib64 \\\n"
+                "    && rm -rf /tmp/native-libraries\n")
         replacements = {'VERSION': r['version'], 'TERRARIA_VERSION': r['terrariaVersion'],
             'DOWNLOAD_URL': r['url'], 'SHA256': r['sha256'], 'IMAGE_REVISION': str(r['imageRevision']),
+            'NATIVE_LIBRARIES': native_libraries,
             'RUNTIME_IMAGE': {'6.0':'6.0-jammy','9.0':'9.0-bookworm-slim'}.get(r['runtime'],'')}
         dockerfile = (ROOT / 'template' / flavor / 'Dockerfile.template').read_text()
         for key,value in replacements.items():

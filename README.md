@@ -12,15 +12,15 @@ The registry destination is `ghcr.io/solarmicrobe/terraria-containers`; this che
 
 | Flavor | Image version | Terraria | Configuration profile | Immutable tag |
 |---|---|---|---|---|
-| vanilla | 1.4.4.7 | 1.4.4.7 | `vanilla-1.4.4.7` | `vanilla-1.4.4.7-r1` |
-| vanilla | 1.4.4.8 | 1.4.4.8 | `vanilla-1.4.4.8` | `vanilla-1.4.4.8-r1` |
-| vanilla | 1.4.4.8.1 | 1.4.4.8.1 | `vanilla-1.4.4.8.1` | `vanilla-1.4.4.8.1-r1` |
-| vanilla | 1.4.4.9 | 1.4.4.9 | `vanilla-1.4.4.9` | `vanilla-1.4.4.9-r1` |
-| vanilla | 1.4.5.5 | 1.4.5.5 | `vanilla-1.4.5.5` | `vanilla-1.4.5.5-r1` |
-| vanilla | 1.4.5.6 | 1.4.5.6 | `vanilla-1.4.5.6` | `vanilla-1.4.5.6-r1` |
-| vanilla | 1.4.5.7 | 1.4.5.7 | `vanilla-1.4.5.7` | `vanilla-1.4.5.7-r1` |
-| vanilla | 1.4.5.8 | 1.4.5.8 | `vanilla-1.4.5.8` | `vanilla-1.4.5.8-r1` |
-| vanilla | 1.4.6 | 1.4.6 | `vanilla-1.4.6` | `vanilla-1.4.6-r1` |
+| vanilla | 1.4.4.7 | 1.4.4.7 | `vanilla-1.4.4.7` | `vanilla-1.4.4.7-r2` |
+| vanilla | 1.4.4.8 | 1.4.4.8 | `vanilla-1.4.4.8` | `vanilla-1.4.4.8-r2` |
+| vanilla | 1.4.4.8.1 | 1.4.4.8.1 | `vanilla-1.4.4.8.1` | `vanilla-1.4.4.8.1-r2` |
+| vanilla | 1.4.4.9 | 1.4.4.9 | `vanilla-1.4.4.9` | `vanilla-1.4.4.9-r2` |
+| vanilla | 1.4.5.5 | 1.4.5.5 | `vanilla-1.4.5.5` | `vanilla-1.4.5.5-r2` |
+| vanilla | 1.4.5.6 | 1.4.5.6 | `vanilla-1.4.5.6` | `vanilla-1.4.5.6-r2` |
+| vanilla | 1.4.5.7 | 1.4.5.7 | `vanilla-1.4.5.7` | `vanilla-1.4.5.7-r2` |
+| vanilla | 1.4.5.8 | 1.4.5.8 | `vanilla-1.4.5.8` | `vanilla-1.4.5.8-r2` |
+| vanilla | 1.4.6 | 1.4.6 | `vanilla-1.4.6` | `vanilla-1.4.6-r2` |
 | tshock | 5.0.0 | 1.4.4.7 | `tshock-5.0.0` | `tshock-5.0.0-r1` |
 | tshock | 5.1.1 | 1.4.4.8 | `tshock-5.1.1` | `tshock-5.1.1-r1` |
 | tshock | 5.1.2 | 1.4.4.8.1 | `tshock-5.1.2` | `tshock-5.1.2-r1` |
@@ -36,7 +36,7 @@ The registry destination is `ghcr.io/solarmicrobe/terraria-containers`; this che
 
 <!-- END COMPATIBILITY -->
 
-Images use tags such as `vanilla-1.4.4.7-r1` and `tshock-5.0.0-r1`. The revision suffix changes when packaging changes without an upstream version change. Deployment defaults use a specific revision; they do not follow `latest`. Initial supported container architecture is `linux/amd64`.
+Images use tags such as `vanilla-1.4.4.7-r2` and `tshock-5.0.0-r1`. The revision suffix changes when packaging changes without an upstream version change. Deployment defaults use a specific revision; they do not follow `latest`. Initial supported container architecture is `linux/amd64`.
 
 Historical generated directories below the baseline may remain in Git. Only entries in `versions.json` belong to the current supported build matrix.
 
@@ -56,7 +56,7 @@ docker run --name terraria -it --rm \
   --platform linux/amd64 \
   --mount type=volume,source=terraria-data,target=/config \
   -p 7777:7777 \
-  ghcr.io/solarmicrobe/terraria-containers:vanilla-1.4.4.7-r1 \
+  ghcr.io/solarmicrobe/terraria-containers:vanilla-1.4.4.7-r2 \
   -world /config/worlds/world.wld -autocreate 1
 ```
 
@@ -100,9 +100,9 @@ Publishing a non-prerelease GitHub release triggers the corresponding workflow:
 
 | GitHub release tag | Published artifact |
 |---|---|
-| `image-vanilla-1.4.4.7-r1` | One exact vanilla manifest entry |
+| `image-vanilla-1.4.4.7-r2` | One exact vanilla manifest entry |
 | `image-tshock-5.0.0-r1` | One exact TShock manifest entry |
-| `chart-v0.1.0` | Helm chart `0.1.0` at `oci://ghcr.io/solarmicrobe/charts/terraria` |
+| `chart-v0.1.1` | Helm chart `0.1.1` at `oci://ghcr.io/solarmicrobe/charts/terraria` |
 
 Release jobs refuse to replace an existing image revision or chart version. Registry authentication and network failures stop publication. A new GHCR package can return an authorization error instead of a missing-manifest response: if that happens, resolve package access/bootstrap explicitly before retrying; do not bypass the existence check. Chart publication also checks that the default rendered images exist.
 

@@ -9,6 +9,13 @@ RUN mkdir /tmp/terraria && cd /tmp/terraria \
     && unzip -q server.zip && mv */Linux /vanilla \
     && cp */Windows/serverconfig.txt /vanilla/serverconfig-default.txt \
     && chmod +x /vanilla/TerrariaServer* && rm -rf /tmp/terraria
+
+# Fail the build if a bundled networking library cannot load its dependencies.
+RUN if [ -f /vanilla/lib64/libGNS_Wrapper.so ]; then \
+      ldd /vanilla/lib64/libGNS_Wrapper.so > /tmp/native-dependencies \
+      && cat /tmp/native-dependencies \
+      && ! grep -q 'not found' /tmp/native-dependencies; \
+    fi
 COPY run-vanilla.sh supervise.sh /vanilla/
 RUN chmod +x /vanilla/run-vanilla.sh /vanilla/supervise.sh \
     && mkdir -p '/root/My Games/Terraria' /config/worlds \
@@ -16,7 +23,7 @@ RUN chmod +x /vanilla/run-vanilla.sh /vanilla/supervise.sh \
 ARG VCS_REF
 LABEL org.opencontainers.image.source="https://github.com/solarmicrobe/terraria-containers" \
       org.opencontainers.image.revision=$VCS_REF \
-      org.opencontainers.image.version="1.4.5.6-r1" \
+      org.opencontainers.image.version="1.4.5.6-r2" \
       terraria.version="1.4.5.6"
 VOLUME ["/config"]
 EXPOSE 7777/tcp

@@ -15,8 +15,8 @@ def wait_ready(name,timeout):
         state=json.loads(docker('inspect',name))[0]['State']
         logs=docker('logs','--since',state['StartedAt'],name)
         if not state['Running']:raise RuntimeError('Server exited before readiness:\n'+logs)
-        # Both upstream servers report this after loading/generating the world.
-        if 'Listening on port' in logs or 'Server started' in logs:return logs
+        # A listening socket alone precedes native-library initialization in 1.4.6.
+        if 'Server started' in logs:return logs
         time.sleep(2)
     raise RuntimeError('Server readiness timeout:\n'+docker('logs',name))
 

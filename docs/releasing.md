@@ -21,7 +21,7 @@ for each supported architecture. Local emulation is not native amd64 proof.
 
 For container publication, create a GitHub release with a tag such as
 `image-tshock-5.0.0-r1` using the repository's release workflow contract. Images use revisioned tags such
-as `vanilla-1.4.4.7-r1` and `tshock-5.0.0-r1` under
+as `vanilla-1.4.4.7-r2` and `tshock-5.0.0-r1` under
 `ghcr.io/solarmicrobe/terraria-containers`. Increase the image revision for rebuilt
 packaging or runtime changes. Do not overwrite an existing revisioned image.
 Follow `.github/workflows/release.yml` for the exact accepted tag and publishing
@@ -29,7 +29,7 @@ checks; publication is separate from generating build contexts.
 
 For a chart release, bump `charts/terraria/Chart.yaml` independently, keep the
 dependency lock current, and create a GitHub release tagged `chart-v<chart version>`
-(for example `chart-v0.1.0`). The workflow checks the tag against `Chart.yaml`, tests
+(for example `chart-v0.1.1`). The workflow checks the tag against `Chart.yaml`, tests
 and packages the chart, verifies referenced default images exist, and publishes
 to `oci://ghcr.io/solarmicrobe/charts/terraria`. A chart-only change does not require
 rebuilding every container. A container change does not require a chart release

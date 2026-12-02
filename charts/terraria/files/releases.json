@@ -6,63 +6,63 @@
       "version": "1.4.4.7",
       "terrariaVersion": "1.4.4.7",
       "configProfile": "vanilla-1.4.4.7",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "vanilla",
       "version": "1.4.4.8",
       "terrariaVersion": "1.4.4.8",
       "configProfile": "vanilla-1.4.4.8",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "vanilla",
       "version": "1.4.4.8.1",
       "terrariaVersion": "1.4.4.8.1",
       "configProfile": "vanilla-1.4.4.8.1",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "vanilla",
       "version": "1.4.4.9",
       "terrariaVersion": "1.4.4.9",
       "configProfile": "vanilla-1.4.4.9",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "vanilla",
       "version": "1.4.5.5",
       "terrariaVersion": "1.4.5.5",
       "configProfile": "vanilla-1.4.5.5",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "vanilla",
       "version": "1.4.5.6",
       "terrariaVersion": "1.4.5.6",
       "configProfile": "vanilla-1.4.5.6",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "vanilla",
       "version": "1.4.5.7",
       "terrariaVersion": "1.4.5.7",
       "configProfile": "vanilla-1.4.5.7",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "vanilla",
       "version": "1.4.5.8",
       "terrariaVersion": "1.4.5.8",
       "configProfile": "vanilla-1.4.5.8",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "vanilla",
       "version": "1.4.6",
       "terrariaVersion": "1.4.6",
       "configProfile": "vanilla-1.4.6",
-      "imageRevision": 1
+      "imageRevision": 2
     },
     {
       "flavor": "tshock",

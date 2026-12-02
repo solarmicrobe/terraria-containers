@@ -19,6 +19,9 @@ loader=importlib.machinery.SourceFileLoader('discover_releases',str(ROOT/'bin/di
 spec=importlib.util.spec_from_loader(loader.name,loader)
 discovery=importlib.util.module_from_spec(spec)
 loader.exec_module(discovery)
+smoke_spec=importlib.util.spec_from_file_location('smoke',ROOT/'tests/containers/smoke.py')
+smoke=importlib.util.module_from_spec(smoke_spec)
+smoke_spec.loader.exec_module(smoke)
 
 class ManifestTests(unittest.TestCase):
     def test_publication_requires_verified_missing_revision(self):
@@ -47,6 +50,16 @@ class ManifestTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory)/'versions.json';path.write_text(json.dumps(data))
                 with self.assertRaises(ValueError):load_manifest(path)
+    def test_native_library_bundle_rejects_unpinned_or_unsafe_files(self):
+        for mutation in ('checksum','path','flavor'):
+            data=copy.deepcopy(load_manifest())
+            release=next(r for r in data['releases'] if r.get('nativeLibraries'))
+            if mutation=='checksum':release['nativeLibraries']['sha256']='unverified'
+            elif mutation=='path':release['nativeLibraries']['files']=['../../etc/passwd']
+            else:release['flavor']='tshock'
+            with tempfile.TemporaryDirectory() as directory:
+                path=Path(directory)/'versions.json';path.write_text(json.dumps(data))
+                with self.assertRaises(ValueError):load_manifest(path)
     def test_generated_files_are_current_and_hash_verified(self):
         for path,text in generated_files(load_manifest()).items():
             self.assertEqual(path.read_text(),text,str(path))
@@ -59,6 +72,34 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(discovery.discover([release],load_manifest()),[])
 
 class LauncherTests(unittest.TestCase):
+    def test_vanilla_world_directory_is_in_private_runtime_config(self):
+        # Terraria 1.4.4 reads worldpath from its config, not a CLI flag.
+        for existing in (False, True):
+            with self.subTest(existing=existing), tempfile.TemporaryDirectory() as directory:
+                root=Path(directory)
+                config=root/'persistent data';config.mkdir()
+                original='motd=Keep this\nworldpath=/ephemeral\n'
+                (root/'serverconfig-default.txt').write_text(original)
+                if existing:(config/'serverconfig.txt').write_text(original)
+                (root/'supervise.sh').write_text('#!/bin/bash\nexec "$@"\n')
+                (root/'supervise.sh').chmod(0o755)
+                fake=root/'TerrariaServer.bin.x86_64'
+                fake.write_text('#!'+sys.executable+'\nimport json,sys\nfrom pathlib import Path\np=Path(sys.argv[sys.argv.index("-config")+1])\nprint(json.dumps({"config":p.read_text(),"mode":p.stat().st_mode & 0o777,"args":sys.argv[1:]}))\n')
+                fake.chmod(0o755)
+                result=subprocess.run(['bash',str(ROOT/'template/vanilla/run-vanilla.sh'),'-world','a world.wld'],
+                    cwd=root,env={**os.environ,'CONFIG_DIR':str(config),'TMPDIR':str(root)},capture_output=True,text=True,check=True)
+                captured=json.loads(result.stdout)
+                self.assertEqual(captured['config'].splitlines()[-1],'worldpath='+str(config/'worlds'))
+                self.assertIn('motd=Keep this',captured['config'])
+                self.assertEqual(captured['mode'],0o600)
+                self.assertEqual(captured['args'][-2:],['-world','a world.wld'])
+                self.assertEqual((config/'serverconfig.txt').read_text(),original)
+    def test_smoke_does_not_accept_listening_before_startup_crash(self):
+        starting=json.dumps([{'State':{'Running':True,'StartedAt':'start'}}])
+        crashed=json.dumps([{'State':{'Running':False,'StartedAt':'start'}}])
+        with patch.object(smoke,'docker',side_effect=[starting,'Listening on port 7777',crashed,'GNS_Wrapper crash']), patch.object(smoke.time,'sleep'):
+            with self.assertRaisesRegex(RuntimeError,'Server exited before readiness'):
+                smoke.wait_ready('test',5)
     def test_graceful_exit_and_quoted_arguments(self):
         with tempfile.TemporaryDirectory() as directory:
             result=Path(directory)/'result.json'
