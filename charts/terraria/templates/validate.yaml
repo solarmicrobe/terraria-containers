@@ -1,0 +1,32 @@
+{{- $release := include "terraria.release" . | fromJson -}}
+{{- $profiles := .Files.Get "files/profiles.json" | fromJson -}}
+{{- $profile := index $profiles $release.configProfile -}}
+{{- if not $profile -}}{{ fail "Selected release has no verified configuration profile" }}{{- end -}}
+{{- if and (ne .Values.flavor "tshock") (ne .Values.database.mode "sqlite") -}}{{ fail "SQL database modes require flavor=tshock" }}{{- end -}}
+{{- if ne .Values.mariadb.enabled (eq .Values.database.mode "bundled") -}}{{ fail "mariadb.enabled must be true exactly when database.mode=bundled" }}{{- end -}}
+{{- if and (eq .Values.flavor "vanilla") (not (empty .Values.config.tshock)) -}}{{ fail "config.tshock requires flavor=tshock" }}{{- end -}}
+{{- if and (eq .Values.flavor "vanilla") (not (empty .Values.config.ssc)) -}}{{ fail "config.ssc requires flavor=tshock" }}{{- end -}}
+{{- if and (eq .Values.flavor "tshock") (not (empty .Values.config.vanilla)) -}}{{ fail "config.vanilla requires flavor=vanilla" }}{{- end -}}
+{{- if and .Values.config.existingSecret (or (not (empty .Values.config.vanilla)) (not (empty .Values.config.tshock))) -}}{{ fail "existing configuration Secret cannot be combined with generated config settings" }}{{- end -}}
+{{- range $name, $value := index .Values.config .Values.flavor -}}
+{{- if not (hasKey $profile.fields $name) -}}{{ fail (printf "Configuration field %s is not supported by profile %s; use config.existingSecret for advanced configuration" $name $release.configProfile) }}{{- end -}}
+{{- $expected := index $profile.fields $name -}}
+{{- if and (eq $expected "boolean") (not (kindIs "bool" $value)) -}}{{ fail (printf "%s must be boolean" $name) }}{{- end -}}
+{{- if and (eq $expected "string") (not (kindIs "string" $value)) -}}{{ fail (printf "%s must be string" $name) }}{{- end -}}
+{{- if and (eq $expected "integer") (or (kindIs "string" $value) (not (regexMatch "^-?[0-9]+$" (toString $value)))) -}}{{ fail (printf "%s must be integer" $name) }}{{- end -}}
+{{- end -}}
+{{- range $name, $value := .Values.config.ssc -}}
+{{- if not (hasKey $profile.sscFields $name) -}}{{ fail (printf "SSC field %s is not supported by profile %s" $name $release.configProfile) }}{{- end -}}
+{{- $expected := index $profile.sscFields $name -}}
+{{- if and (eq $expected "boolean") (not (kindIs "bool" $value)) -}}{{ fail (printf "SSC %s must be boolean" $name) }}{{- end -}}
+{{- if and (eq $expected "integer") (or (kindIs "string" $value) (not (regexMatch "^-?[0-9]+$" (toString $value)))) -}}{{ fail (printf "SSC %s must be integer" $name) }}{{- end -}}
+{{- end -}}
+{{- if eq .Values.database.mode "external" -}}
+{{- $_ := required "database.external.host is required" .Values.database.external.host -}}
+{{- $_ := required "database.external.existingSecret is required" .Values.database.external.existingSecret -}}
+{{- end -}}
+{{- if eq .Values.database.mode "bundled" -}}
+{{- $_ := required "mariadb.auth.existingSecret is required (with root and user passwords)" .Values.mariadb.auth.existingSecret -}}
+{{- if or (empty .Values.mariadb.auth.database) (empty .Values.mariadb.auth.username) -}}{{ fail "Bundled database requires nonempty auth.database and auth.username" }}{{- end -}}
+{{- if .Values.mariadb.namespaceOverride -}}{{ fail "Bundled MariaDB must be in the game release namespace" }}{{- end -}}
+{{- end -}}

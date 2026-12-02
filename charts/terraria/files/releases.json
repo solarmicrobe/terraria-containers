@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "releases": [
+    {
+      "flavor": "vanilla",
+      "version": "1.4.4.7",
+      "terrariaVersion": "1.4.4.7",
+      "configProfile": "vanilla-1.4.4.7",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "vanilla",
+      "version": "1.4.4.8",
+      "terrariaVersion": "1.4.4.8",
+      "configProfile": "vanilla-1.4.4.8",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "vanilla",
+      "version": "1.4.4.8.1",
+      "terrariaVersion": "1.4.4.8.1",
+      "configProfile": "vanilla-1.4.4.8.1",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "vanilla",
+      "version": "1.4.4.9",
+      "terrariaVersion": "1.4.4.9",
+      "configProfile": "vanilla-1.4.4.9",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "vanilla",
+      "version": "1.4.5.5",
+      "terrariaVersion": "1.4.5.5",
+      "configProfile": "vanilla-1.4.5.5",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "vanilla",
+      "version": "1.4.5.6",
+      "terrariaVersion": "1.4.5.6",
+      "configProfile": "vanilla-1.4.5.6",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "vanilla",
+      "version": "1.4.5.7",
+      "terrariaVersion": "1.4.5.7",
+      "configProfile": "vanilla-1.4.5.7",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "vanilla",
+      "version": "1.4.5.8",
+      "terrariaVersion": "1.4.5.8",
+      "configProfile": "vanilla-1.4.5.8",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "vanilla",
+      "version": "1.4.6",
+      "terrariaVersion": "1.4.6",
+      "configProfile": "vanilla-1.4.6",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.0.0",
+      "terrariaVersion": "1.4.4.7",
+      "configProfile": "tshock-5.0.0",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.1.1",
+      "terrariaVersion": "1.4.4.8",
+      "configProfile": "tshock-5.1.1",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.1.2",
+      "terrariaVersion": "1.4.4.8.1",
+      "configProfile": "tshock-5.1.2",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.1.3",
+      "terrariaVersion": "1.4.4.9",
+      "configProfile": "tshock-5.1.3",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.2.0",
+      "terrariaVersion": "1.4.4.9",
+      "configProfile": "tshock-5.2.0",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.2.1",
+      "terrariaVersion": "1.4.4.9",
+      "configProfile": "tshock-5.2.1",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.2.2",
+      "terrariaVersion": "1.4.4.9",
+      "configProfile": "tshock-5.2.2",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.2.3",
+      "terrariaVersion": "1.4.4.9",
+      "configProfile": "tshock-5.2.3",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "5.2.4",
+      "terrariaVersion": "1.4.4.9",
+      "configProfile": "tshock-5.2.4",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "6.0.0",
+      "terrariaVersion": "1.4.5.5",
+      "configProfile": "tshock-6.0.0",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "6.1.0",
+      "terrariaVersion": "1.4.5.6",
+      "configProfile": "tshock-6.1.0",
+      "imageRevision": 1
+    },
+    {
+      "flavor": "tshock",
+      "version": "6.2.1",
+      "terrariaVersion": "1.4.5.8",
+      "configProfile": "tshock-6.2.1",
+      "imageRevision": 1
+    }
+  ]
+}

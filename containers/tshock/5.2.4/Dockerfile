@@ -1,51 +1,27 @@
-FROM debian:trixie-slim
-
-# Update and install needed utils
-RUN apt-get update && \
-    apt-get upgrade -y && \
-    apt-get install -y curl vim zip libicu76 && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-
-ENV DOTNET_ROOT=/root/.dotnet
-
-RUN cd /tmp && \
-    curl -L https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh && \
-    chmod +x ./dotnet-install.sh && \
-    ./dotnet-install.sh --channel 6.0 && \
-    rm -R /tmp/*
-
-# Create symbolic link to ServerLog.txt
-RUN mkdir /config /tshock && \
-    touch /config/ServerLog.txt && \
-    ln -s /config/ServerLog.txt /tshock/ServerLog.txt && \
-    rm -rf /config
-
-# fix for favorites.json error
-RUN favorites_path="/root/My Games/Terraria" && mkdir -p "$favorites_path" && echo "{}" > "$favorites_path/favorites.json"
-
-RUN cd /tmp && \
-    curl -sL https://github.com/Pryaxis/TShock/releases/download/v5.2.4/TShock-5.2.4-for-Terraria-1.4.4.9-linux-amd64-Release.zip --output tshock_release.zip && \
-    unzip tshock_release.zip -d /tmp/tshock && \
-    cd /tmp/tshock && \
-    mkdir ./untar && tar -xf *.tar -C ./untar && \
-    cd $(find . -type f -name TShock.Server -printf '%h\n') && \
-    mv ./* /tshock/ && \
-    rm -R /tmp/*
-
-COPY run-tshock.sh /tshock/run.sh
-
-# Metadata
+FROM mcr.microsoft.com/dotnet/runtime:6.0-jammy
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip python3 \
+    && rm -rf /var/lib/apt/lists/*
+ARG TARGETARCH
+RUN test "${TARGETARCH:-amd64}" = amd64
+RUN mkdir /tmp/tshock /tshock && cd /tmp/tshock \
+    && curl -fLsS --retry 3 'https://github.com/Pryaxis/TShock/releases/download/v5.2.4/TShock-5.2.4-for-Terraria-1.4.4.9-linux-amd64-Release.zip' -o server.zip \
+    && echo '5c0bd0fc0777a535b6bb759c5bda4817549cdb02aee0ed371895eba26ff721f2  server.zip' | sha256sum -c - \
+    && unzip -q server.zip \
+    && find . -name '*.tar' -exec tar -xf '{}' \; \
+    && server_dir="$(dirname "$(find . -type f -name TShock.Server -print -quit)")" \
+    && test -f "$server_dir/TShock.Server" && cp -a "$server_dir"/. /tshock/ \
+    && chmod +x /tshock/TShock.Server && rm -rf /tmp/tshock
+COPY run-tshock.sh supervise.sh /tshock/
+RUN chmod +x /tshock/run-tshock.sh /tshock/supervise.sh \
+    && mkdir -p '/root/My Games/Terraria' /config/worlds \
+    && echo '{}' > '/root/My Games/Terraria/favorites.json'
 ARG VCS_REF
-LABEL org.opencontainers.image.revision=$VCS_REF
-LABEL org.opencontainers.image.source="https://github.com/beardedio/terraria"
-LABEL org.opencontainers.image.licenses="MIT"
-LABEL org.opencontainers.image.description="Tshock Terraria Server - Version 5.2.4"
-LABEL TSHOCK_VERSION=5.2.4
-
-# Allow for external data
-VOLUME ["/config", "/tshock/ServerPlugins"]
-
-# Run the server
+LABEL org.opencontainers.image.source="https://github.com/solarmicrobe/terraria-containers" \
+      org.opencontainers.image.revision=$VCS_REF \
+      org.opencontainers.image.version="5.2.4-r1" \
+      tshock.version="5.2.4" terraria.version="1.4.4.9"
+VOLUME ["/config"]
+EXPOSE 7777/tcp
+STOPSIGNAL SIGTERM
 WORKDIR /tshock
-ENTRYPOINT ["./run.sh"]
+ENTRYPOINT ["./run-tshock.sh"]

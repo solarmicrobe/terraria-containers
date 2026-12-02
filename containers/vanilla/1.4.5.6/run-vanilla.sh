@@ -1,31 +1,17 @@
 #!/bin/bash
 set -euo pipefail
-
-CMD="./TerrariaServer -x64 -config /config/serverconfig.txt -banlist /config/banlist.txt"
-
-# Create default config files if they don't exist
-if [ ! -f "/config/serverconfig.txt" ]; then
-    cp ./serverconfig-default.txt /config/serverconfig.txt
+config_dir="${CONFIG_DIR:-/config}"
+mkdir -p "$config_dir/worlds"
+if [ ! -f "$config_dir/serverconfig.txt" ]; then
+    cp ./serverconfig-default.txt "$config_dir/serverconfig.txt"
 fi
-
-if [ ! -f "/config/banlist.txt" ]; then
-    touch /config/banlist.txt
-fi
-
-# Link Worlds folder to /config so it will save to the correct location
-if [ ! -s "/root/.local/share/Terraria/Worlds" ]; then
-    mkdir -p /root/.local/share/Terraria
-    ln -sT /config /root/.local/share/Terraria/Worlds
-fi
-
-# Pass in world if set
-if [ "${world:-null}" != null ]; then
-    if [ ! -f "/config/$world" ]; then
-        echo "World file does not exist! Quitting..."
+touch "$config_dir/banlist.txt"
+cmd=(./TerrariaServer.bin.x86_64 -config "$config_dir/serverconfig.txt" -banlist "$config_dir/banlist.txt" -worldpath "$config_dir/worlds")
+if [ -n "${world:-}" ]; then
+    if [ ! -f "$config_dir/$world" ]; then
+        echo 'World file does not exist; use -world and -autocreate to create a world.' >&2
         exit 1
     fi
-    CMD="$CMD -world /config/$world"
+    cmd+=(-world "$config_dir/$world")
 fi
-
-echo "Starting container, CMD: $CMD $@"
-exec $CMD $@
+exec ./supervise.sh "${cmd[@]}" "$@"

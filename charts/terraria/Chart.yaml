@@ -1,0 +1,14 @@
+apiVersion: v2
+name: terraria
+description: Version-matched vanilla Terraria and TShock servers
+type: application
+version: 0.1.0
+appVersion: "1.4.4.7"
+kubeVersion: ">=1.25.0-0"
+sources:
+  - https://github.com/solarmicrobe/terraria-containers
+dependencies:
+  - name: mariadb
+    version: 0.17.0
+    repository: oci://registry-1.docker.io/cloudpirates
+    condition: mariadb.enabled

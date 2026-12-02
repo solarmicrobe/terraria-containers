@@ -1,0 +1,31 @@
+name: External database integration
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: TShock version to test against the isolated Vitess fixture
+        type: choice
+        options: ['5.0.0', '6.2.1']
+        default: '5.0.0'
+permissions:
+  contents: read
+jobs:
+  vitess:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - name: Build test image and dependencies
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          helm dependency build charts/terraria
+          docker build --platform linux/amd64 -t terraria-test:vitess "containers/tshock/$VERSION"
+      - name: Verify VTGate connection and persistence
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 tests/integration/database.py --backend vitess --image terraria-test:vitess --version "$VERSION"

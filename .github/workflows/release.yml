@@ -1,0 +1,122 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  select-image:
+    if: ${{ !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'image-') }}
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate reviewed manifest and exact release tag
+        id: matrix
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 bin/01-update-images --check
+          python3 -m unittest discover -s tests/containers -v
+          python3 -m unittest discover -s tests/ci -v
+          matrix=$(python3 tests/ci/release_matrix.py --release-tag "$RELEASE_TAG")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+  image:
+    needs: select-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix: ${{ fromJSON(needs.select-image.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Refuse to replace an existing revision
+        env:
+          IMAGE_TAG: ${{ matrix.tag }}
+        run: |
+          image="ghcr.io/solarmicrobe/terraria-containers:$IMAGE_TAG"
+          if output=$(docker manifest inspect "$image" 2>&1); then
+            echo "Image revision already exists: $image" >&2
+            exit 1
+          elif ! grep -Eqi 'manifest unknown|no such manifest|not found' <<< "$output"; then
+            echo "$output" >&2
+            exit 1
+          fi
+      - uses: ./.github/actions/build-image
+        with:
+          flavor: ${{ matrix.flavor }}
+          version: ${{ matrix.version }}
+          tag: ${{ matrix.tag }}
+          context: ${{ matrix.context }}
+      - name: Push tested image
+        env:
+          IMAGE_TAG: ${{ matrix.tag }}
+        run: docker push "ghcr.io/solarmicrobe/terraria-containers:$IMAGE_TAG"
+  chart:
+    if: ${{ !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'chart-v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - name: Check chart tag and tests
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(helm show chart charts/terraria | sed -n 's/^version: //p')
+          test "$RELEASE_TAG" = "chart-v$version"
+          helm dependency build charts/terraria
+          python3 -m unittest discover -s tests/chart -v
+      - name: Login to chart registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify default chart images have been published
+        run: |
+          helm template release-check charts/terraria > "$RUNNER_TEMP/rendered.yaml"
+          python3 tests/ci/check_chart_images.py "$RUNNER_TEMP/rendered.yaml"
+      - name: Refuse to replace an existing chart version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="${RELEASE_TAG#chart-v}"
+          if output=$(helm show chart oci://ghcr.io/solarmicrobe/charts/terraria --version "$version" 2>&1); then
+            echo "Chart version already exists: $version" >&2
+            exit 1
+          elif ! grep -Eqi 'manifest unknown|not found|404' <<< "$output"; then
+            echo "$output" >&2
+            exit 1
+          fi
+      - name: Package and publish chart
+        run: |
+          helm package charts/terraria --destination "$RUNNER_TEMP/charts"
+          helm push "$RUNNER_TEMP"/charts/terraria-*.tgz oci://ghcr.io/solarmicrobe/charts

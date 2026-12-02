@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Report full upstream TShock releases missing from the reviewed manifest; never mutate it."""
+import argparse
+import json
+import os
+import urllib.request
+from versions import load_manifest, version_key
+
+def discover(upstream,manifest):
+    known={(r['flavor'],r['version']) for r in manifest['releases']}
+    candidates=[]
+    for r in upstream:
+        if r.get('prerelease') or r.get('draft'):continue
+        version=r['tag_name'].removeprefix('v')
+        try:key=version_key(version)
+        except ValueError:continue
+        if key<(5,0,0) or ('tshock',version) in known:continue
+        assets=[a for a in r.get('assets',[]) if 'linux-x64' in a['name'] or 'linux-amd64' in a['name']]
+        if len(assets)!=1:raise ValueError(f'Expected exactly one amd64 release archive for {version}')
+        candidates.append({'version':version,'release':r['html_url'],'name':r['name'],
+            'url':assets[0]['browser_download_url'],'upstreamDigest':assets[0].get('digest'),
+            'reviewRequired':['Terraria compatibility','runtime','artifact checksum','configuration profile','smoke test']})
+    return sorted(candidates,key=lambda r:version_key(r['version']))
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--releases-file',help='use saved GitHub JSON for offline verification')
+    args=p.parse_args()
+    if args.releases_file:
+        with open(args.releases_file) as f:releases=json.load(f)
+    else:
+        headers={'Accept':'application/vnd.github+json','User-Agent':'solarmicrobe-terraria-release-discovery'}
+        if os.environ.get('GITHUB_TOKEN'):headers['Authorization']='Bearer '+os.environ['GITHUB_TOKEN']
+        releases=[]
+        for page in range(1,11):
+            url=f'https://api.github.com/repos/Pryaxis/TShock/releases?per_page=100&page={page}'
+            with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=30) as response:batch=json.load(response)
+            releases.extend(batch)
+            if len(batch)<100:break
+        else:raise RuntimeError('Release pagination exceeded 1000 entries; review discovery')
+    print(json.dumps({'tshock':discover(releases,load_manifest()),'vanilla':{'reviewRequired':True,'source':'https://terraria.org','note':'Review the official dedicated-server download and pin its version and SHA256.'}},indent=2))
+if __name__=='__main__':main()

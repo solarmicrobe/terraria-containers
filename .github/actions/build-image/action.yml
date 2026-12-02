@@ -1,0 +1,34 @@
+name: Build and smoke-test image
+description: Build one supported image and verify world persistence before publication.
+inputs:
+  flavor:
+    required: true
+    description: Manifest server flavor
+  version:
+    required: true
+    description: Manifest server release
+  tag:
+    required: true
+    description: Revisioned manifest image tag
+  context:
+    required: true
+    description: Generated Docker build context
+runs:
+  using: composite
+  steps:
+    - name: Build image
+      shell: bash
+      env:
+        CONTEXT: ${{ inputs.context }}
+        IMAGE_TAG: ${{ inputs.tag }}
+      run: |
+        docker build --platform linux/amd64 --pull \
+          --build-arg "VCS_REF=$GITHUB_SHA" \
+          --tag "ghcr.io/solarmicrobe/terraria-containers:$IMAGE_TAG" "$CONTEXT"
+    - name: Verify startup, world save, and restart
+      shell: bash
+      env:
+        IMAGE_TAG: ${{ inputs.tag }}
+        FLAVOR: ${{ inputs.flavor }}
+        VERSION: ${{ inputs.version }}
+      run: python3 tests/containers/smoke.py --image "ghcr.io/solarmicrobe/terraria-containers:$IMAGE_TAG" --flavor "$FLAVOR" --version "$VERSION"

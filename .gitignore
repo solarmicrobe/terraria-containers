@@ -23,3 +23,8 @@ Thumbs.db
 *.sublime*
 *.swp
 *.vi
+
+# Generated Python and Helm dependencies
+__pycache__/
+*.py[cod]
+charts/terraria/charts/

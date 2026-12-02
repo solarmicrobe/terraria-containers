@@ -1,0 +1,123 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "terraria.fullname" . }}
+  labels: {{ include "terraria.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # A world must never be written by two game processes during an update.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "terraria.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "terraria.name" . }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+      annotations:
+        checksum/bootstrap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: configure
+          image: {{ include "terraria.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [python3, /bootstrap/configure.py]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            {{- if .Values.server.passwordSecret }}
+            - name: SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.passwordSecret }}
+                  key: {{ .Values.server.passwordKey }}
+            {{- end }}
+            {{- if ne .Values.database.mode "sqlite" }}
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "terraria.dbSecret" . }}
+                  key: {{ include "terraria.dbPasswordKey" . }}
+            {{- end }}
+          volumeMounts:
+            - {name: data, mountPath: /config}
+            - {name: bootstrap, mountPath: /bootstrap, readOnly: true}
+            {{- if .Values.config.existingSecret }}
+            - {name: external-config, mountPath: /external-config, readOnly: true}
+            {{- end }}
+      containers:
+        - name: game
+          image: {{ include "terraria.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: SHUTDOWN_TIMEOUT
+              value: {{ sub (int .Values.terminationGracePeriodSeconds) 10 | quote }}
+          tty: true
+          stdin: true
+          args:
+            - -world
+            - {{ printf "/config/worlds/%s.wld" .Values.world.name | quote }}
+            {{- if gt (int .Values.world.autoCreate) 0 }}
+            - -autocreate
+            - {{ .Values.world.autoCreate | quote }}
+            {{- end }}
+            - -worldname
+            - {{ .Values.world.name | quote }}
+            - -difficulty
+            - {{ .Values.world.difficulty | quote }}
+            {{- if .Values.world.seed }}
+            - -seed
+            - {{ .Values.world.seed | quote }}
+            {{- end }}
+          ports:
+            - {name: game, containerPort: {{ .Values.server.port }}, protocol: TCP}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources: {{ toYaml .Values.resources | nindent 12 }}
+          # World generation can take several minutes. Avoid a liveness probe
+          # that kills the process while it generates or saves a large world.
+          readinessProbe:
+            tcpSocket: {port: game}
+            periodSeconds: 10
+          volumeMounts:
+            - {name: data, mountPath: /config}
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: {{ include "terraria.fullname" . }}-bootstrap
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (include "terraria.fullname" .) .Values.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- if .Values.config.existingSecret }}
+        - name: external-config
+          secret:
+            secretName: {{ .Values.config.existingSecret }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{ toYaml . | nindent 8 }}
+      {{- end }}
