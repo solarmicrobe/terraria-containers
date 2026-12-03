@@ -10,6 +10,10 @@ import time
 
 from .runtime import ROOT
 
+# Keep listeners outside Linux's default 32768-60999 ephemeral client range.
+VITESS_BASE_PORT = 15300
+VITESS_MYSQL_PORT = VITESS_BASE_PORT + 3
+
 
 @dataclass
 class Backend:
@@ -50,9 +54,9 @@ def database(harness, kind):
     password = secrets.token_hex(24) if kind != 'vitess' else ''
     root_password = secrets.token_hex(24)
     e.secrets.extend([password,root_password])
-    port = 33577 if kind == 'vitess' else 3306
+    port = VITESS_MYSQL_PORT if kind == 'vitess' else 3306
     if kind == 'vitess':
-        env = {'PORT':'33574','KEYSPACES':'tshock','NUM_SHARDS':'1',
+        env = {'PORT':str(VITESS_BASE_PORT),'KEYSPACES':'tshock','NUM_SHARDS':'1',
                'MYSQL_BIND_HOST':'0.0.0.0','VTCOMBO_BIND_HOST':'0.0.0.0'}
     else:
         prefix = 'MARIADB' if kind == 'mariadb' else 'MYSQL'

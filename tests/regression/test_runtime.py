@@ -45,6 +45,18 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(('exec','-i','game','bash','-c','cat > /proc/1/fd/3'),e.docker.call_args.args)
             self.assertEqual('group add regression_group tshock.world.info\n',e.docker.call_args.kwargs['input'])
 
+    def test_vitess_listener_block_avoids_default_ephemeral_range_in_both_runners(self):
+        import importlib.util
+        from .fixtures import VITESS_BASE_PORT, VITESS_MYSQL_PORT
+        from .runtime import ROOT
+        self.assertGreaterEqual(VITESS_BASE_PORT,1024)
+        self.assertEqual(VITESS_BASE_PORT+3,VITESS_MYSQL_PORT)
+        self.assertLess(VITESS_MYSQL_PORT,32768)
+        spec = importlib.util.spec_from_file_location('legacy_database',ROOT/'tests/integration/database.py')
+        legacy = importlib.util.module_from_spec(spec); spec.loader.exec_module(legacy)
+        self.assertEqual((VITESS_BASE_PORT,VITESS_MYSQL_PORT),
+                         (legacy.VITESS_BASE_PORT,legacy.VITESS_MYSQL_PORT))
+
     def test_manifest_numeric_sort_and_counts(self):
         releases = load_releases()
         self.assertEqual((9,12),(sum(r.flavor=='vanilla' for r in releases),sum(r.flavor=='tshock' for r in releases)))

@@ -15,6 +15,8 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
+VITESS_BASE_PORT = 15300
+VITESS_MYSQL_PORT = VITESS_BASE_PORT + 3
 MARIADB = "mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088"
 VITESS = "vitess/vttestserver:v24.0.3-mysql80@sha256:230586284ba936139d0f9afb3e7ef8d2494e0fc752cc6ed3f243bcc5082ef485"
 
@@ -39,7 +41,7 @@ def main():
     name = "terraria-db-test-" + uuid.uuid4().hex[:10]
     db, game, volume = name + "-db", name + "-game", name + "-data"
     password = secrets.token_hex(16) if args.backend == "mariadb" else ""
-    port = 3306 if args.backend == "mariadb" else 33577
+    port = 3306 if args.backend == "mariadb" else VITESS_MYSQL_PORT
     username = "tshock" if args.backend == "mariadb" else "root"
 
     def sql(query):
@@ -89,7 +91,7 @@ def main():
                        "-e", "MARIADB_PASSWORD=" + password, MARIADB)
             else:
                 docker("run", "-d", "--platform", "linux/amd64", "--name", db, "--network", name,
-                       "-e", "PORT=33574", "-e", "KEYSPACES=tshock", "-e", "NUM_SHARDS=1",
+                       "-e", "PORT=" + str(VITESS_BASE_PORT), "-e", "KEYSPACES=tshock", "-e", "NUM_SHARDS=1",
                        "-e", "MYSQL_BIND_HOST=0.0.0.0", "-e", "VTCOMBO_BIND_HOST=0.0.0.0",
                        VITESS)
             deadline = time.monotonic() + 180
