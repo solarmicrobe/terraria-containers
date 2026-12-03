@@ -24,12 +24,18 @@ IMAGE = 'vitess/lite@sha256:47a571605506aa14d2801036ef846f7f3c29b589a71228a0c79b
 CONFIG = '/vt/vtdataroot/vt_0000000001/my.cnf'
 CONTENT = '[mysqld]\nport=17319\n'
 PRIVATE = 'private/apparmor-probe/'
+REVIEWED_SOURCE_SHA = '0c242ac102a58b00c9e879cef5671dec35fe0c8ec45d85fa01bbea926d63775d'
+REVIEWED_POLICY_SHA = '23ed6dca73ebda8e59206872e070cce3abb38745d05c76c2a525cca1393581b9'
+REVIEWED_PROOF = {'run': 47153678117, 'source': '2713f850de04f1143dc8e5fbed04c2a15223397e',
+                  'faq': 'https://vitess.io/docs/faq/troubleshooting/common-errors/error-could-not-open-required-defaults-file/'}
 
 
 class PrivateEvidence(Evidence):
     def command(self, *args, check=True, private=True, **kwargs):
         result = super().command(*args, check=False, private=True, **kwargs)
-        self.artifact(PRIVATE + f'command-{self.sequence:06d}.txt', result.stdout)
+        capture = PRIVATE + f'command-{time.time_ns()}-{self.sequence:06d}'
+        self.artifact(capture + '.txt', result.stdout)
+        self.artifact(capture + '.json', {'argv': list(map(str, args)), 'returncode': result.returncode})
         if check and result.returncode:
             raise RuntimeError('Private probe command failed')
         return result
@@ -40,8 +46,8 @@ def state_path(evidence):
 
 
 def save(evidence, state):
-    evidence.artifact('apparmor-probe-state.json', state)
-    evidence.artifact(PRIVATE + 'state.json', state)
+    evidence.artifact('apparmor-probe-state.json.tmp', state).replace(state_path(evidence))
+    evidence.artifact(PRIVATE + 'state.json.tmp', state).replace(evidence.path / PRIVATE / 'state.json')
 
 
 def profiles(evidence):
@@ -61,11 +67,57 @@ def check_read(result, denied):
         raise RuntimeError('Sentinel defaults-file read did not succeed')
 
 
+def guard(evidence):
+    """Unload only the reviewed runner policy; unfamiliar hosts fail before mutation."""
+    if sys.platform != 'linux':
+        raise RuntimeError('Unsupported runner OS')
+    release = evidence.command('cat', '/etc/os-release').stdout.splitlines()
+    if 'ID=ubuntu' not in release or 'VERSION_ID="24.04"' not in release:
+        raise RuntimeError('Unsupported runner image')
+    if evidence.command('cat', '/sys/module/apparmor/parameters/enabled').stdout.strip() != 'Y':
+        raise RuntimeError('AppArmor is not active')
+    loaded = profiles(evidence)  # A read failure must never be interpreted as absence.
+    target = [line for line in loaded if line.startswith((PROFILE + ' ', PROFILE + '//'))]
+    state = {'profile': PROFILE, 'mode': 'guard', 'reviewedProof': REVIEWED_PROOF,
+             'unloadAttempted': False, 'restored': False, 'loadedProfiles': loaded,
+             'allowAdditionalProfiles': True}
+    try:
+        Path(PROFILE_FILE).stat()
+        source_exists = True
+    except FileNotFoundError:
+        source_exists = False
+    if source_exists:
+        original = evidence.command('sudo', 'sha256sum', PROFILE_FILE).stdout.split()[0]
+        policy = evidence.artifact(PRIVATE + 'policy.flattened',
+                                  evidence.command('sudo', 'apparmor_parser', '-p', PROFILE_FILE).stdout)
+        names = evidence.command('apparmor_parser', '-N', str(policy)).stdout.splitlines()
+        digest = hashlib.sha256(policy.read_bytes()).hexdigest()
+        if names != [PROFILE] or original != REVIEWED_SOURCE_SHA or digest != REVIEWED_POLICY_SHA:
+            raise RuntimeError('Runner policy differs from the reviewed ABA proof')
+        state.update(profileFileSHA256=original, policySHA256=digest)
+    elif target:
+        raise RuntimeError('Loaded profile has no restorable source')
+    if not target:
+        state['status'] = 'profile-absent'
+        save(evidence, state)
+        return
+    if target != [PROFILE + ' (enforce)']:
+        raise RuntimeError('Unsupported mysqld profile mode or child profiles')
+    state.update(status='removing-reviewed-profile', unloadAttempted=True)
+    save(evidence, state)
+    evidence.command('sudo', 'apparmor_parser', '-R', str(policy), timeout=30)
+    if profiles(evidence) != [line for line in loaded if line != PROFILE + ' (enforce)']:
+        raise RuntimeError('Unexpected profile inventory after scoped removal')
+    state['status'] = 'reviewed-profile-removed'
+    save(evidence, state)
+
+
 def restore(evidence):
     path = state_path(evidence)
-    if not path.exists():
+    try:
+        state = json.loads(path.read_text())
+    except FileNotFoundError:
         return
-    state = json.loads(path.read_text())
     if not state.get('unloadAttempted'):
         return
     policy = evidence.path / PRIVATE / 'policy.flattened'
@@ -73,13 +125,20 @@ def restore(evidence):
         raise RuntimeError('Saved profile integrity mismatch')
     evidence.command('sudo', 'apparmor_parser', '-r', str(policy), timeout=30)
     current = profiles(evidence)
-    if current != state['loadedProfiles']:
+    baseline = state['loadedProfiles']
+    if state.get('allowAdditionalProfiles'):
+        target = [line for line in current if line.startswith((PROFILE + ' ', PROFILE + '//'))]
+        inventory_matches = set(baseline).issubset(current) and target == [PROFILE + ' (enforce)']
+    else:
+        inventory_matches = current == baseline
+    if not inventory_matches:
         raise RuntimeError('Restored profile inventory differs')
     original = evidence.command('sudo', 'sha256sum', PROFILE_FILE).stdout.split()[0]
     if original != state['profileFileSHA256']:
         raise RuntimeError('Original profile file changed')
     state['unloadAttempted'] = False
     state['restored'] = True
+    state['additionalRuntimeProfiles'] = sorted(set(current) - set(baseline))
     save(evidence, state)
 
 
@@ -188,12 +247,12 @@ def probe(evidence):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['probe', 'restore'])
+    parser.add_argument('action', choices=['probe', 'guard', 'restore'])
     parser.add_argument('--evidence', required=True)
     args = parser.parse_args()
     evidence = PrivateEvidence(args.evidence)
     try:
-        result = probe(evidence) if args.action == 'probe' else restore(evidence)
+        result = {'probe': probe, 'guard': guard, 'restore': restore}[args.action](evidence)
     except Exception:
         result = 1
     raise SystemExit(result or 0)

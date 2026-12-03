@@ -103,16 +103,26 @@ jobs:
           helm dependency build charts/terraria
           python3 bin/01-update-images --check
           PYTHONPATH=tests "$RUNNER_TEMP/regression-venv/bin/python" -m unittest discover -s tests/regression -t tests -v
+      - name: Temporarily unload only the reviewed runner mysqld profile
+        run: python3 .github/scripts/apparmor_probe.py guard --evidence "$RUNNER_TEMP/regression-evidence/private/apparmor-guard"
       - name: Run every supported version and migration against owned fixtures
         run: |
           "$RUNNER_TEMP/regression-venv/bin/python" tests/regression/run.py all --evidence "$RUNNER_TEMP/regression-evidence"
+      - name: Always restore the reviewed mysqld profile after suite cleanup
+        if: always()
+        run: python3 .github/scripts/apparmor_probe.py restore --evidence "$RUNNER_TEMP/regression-evidence/private/apparmor-guard"
       - name: Encrypt private failure diagnostics when a certificate was supplied
         if: always() && inputs.diagnostic_certificate != ''
         run: |
-          if [ -d "$RUNNER_TEMP/regression-evidence/private/operator-failure" ]; then
+          private_root="$RUNNER_TEMP/regression-evidence/private"
+          paths=()
+          for name in operator-failure apparmor-guard; do
+            if [ -d "$private_root/$name" ]; then paths+=("$name"); fi
+          done
+          if [ "${#paths[@]}" -gt 0 ]; then
             umask 077
             trap 'rm -f "$RUNNER_TEMP/operator-private.tar.gz" "$RUNNER_TEMP/operator-private.cms.tmp"' EXIT
-            tar -C "$RUNNER_TEMP/regression-evidence/private" -czf "$RUNNER_TEMP/operator-private.tar.gz" operator-failure
+            tar -C "$private_root" -czf "$RUNNER_TEMP/operator-private.tar.gz" "${paths[@]}"
             openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/operator-private.tar.gz" \
               -out "$RUNNER_TEMP/operator-private.cms.tmp" -outform DER "$RUNNER_TEMP/operator-recipient.pem"
             mv "$RUNNER_TEMP/operator-private.cms.tmp" "$RUNNER_TEMP/operator-private.cms"
