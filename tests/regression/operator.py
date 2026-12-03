@@ -112,6 +112,102 @@ class OperatorEnvironment:
         self.kube.close()
 
 
+def failure_status_summary(pods, cluster, events):
+    """Public diagnostics contain only typed values and fixed enums, never API text."""
+    def integer(value):
+        return value if type(value) is int else None
+
+    def enum(value, allowed):
+        return value if isinstance(value, str) and value in allowed else "other"
+
+    reasons = {"Completed", "Error", "OOMKilled", "ContainerCreating", "PodInitializing",
+               "CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError",
+               "CreateContainerError", "RunContainerError", "InvalidImageName", "StartError"}
+    result = {"schema": 1, "pods": [], "cluster": {}, "events": []}
+    for pod in pods.get("items", []):
+        status = pod.get("status", {})
+        item = {"phase": enum(status.get("phase"), {"Pending", "Running", "Succeeded", "Failed", "Unknown"}),
+                "conditions": [], "containers": []}
+        for condition in status.get("conditions", []):
+            item["conditions"].append({"type": enum(condition.get("type"),
+                {"PodScheduled", "Initialized", "ContainersReady", "Ready", "PodReadyToStartContainers"}),
+                "status": enum(condition.get("status"), {"True", "False", "Unknown"})})
+        for container in status.get("initContainerStatuses", []) + status.get("containerStatuses", []):
+            states = {}
+            for field in ("state", "lastState"):
+                for state, details in container.get(field, {}).items():
+                    if state in {"running", "waiting", "terminated"}:
+                        states[field] = {"state": state, "reason": enum(details.get("reason"), reasons),
+                                         "exitCode": integer(details.get("exitCode"))}
+            item["containers"].append({"ready": container.get("ready") is True,
+                "restartCount": integer(container.get("restartCount")), **states})
+        result["pods"].append(item)
+    status = cluster.get("status", {})
+    keyspace = status.get("keyspaces", {}).get("tshock", {})
+    result["cluster"] = {"generation": integer(cluster.get("metadata", {}).get("generation")),
+        "observedGeneration": integer(status.get("observedGeneration")),
+        "readyShards": integer(keyspace.get("readyShards")), "readyTablets": integer(keyspace.get("readyTablets"))}
+    event_reasons = {"FailedScheduling", "FailedMount", "FailedAttachVolume", "FailedCreate",
+                     "Failed", "BackOff", "Unhealthy", "Killing", "Pulling", "Pulled", "Created",
+                     "Started", "Scheduled", "Provisioning", "ProvisioningSucceeded", "FailedProvisioning"}
+    for event in events.get("items", []):
+        result["events"].append({"type": enum(event.get("type"), {"Normal", "Warning"}),
+            "reason": enum(event.get("reason"), event_reasons), "count": integer(event.get("count"))})
+    return result
+
+
+def collect_operator_failure(kube):
+    """Capture private pre-cleanup evidence with a two-minute/64-command budget."""
+    evidence = kube.evidence
+    deadline = time.monotonic() + 120
+    commands = 0
+    errors = 0
+
+    def capture(name, *args):
+        nonlocal commands, errors
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or commands >= 64:
+            return None
+        commands += 1
+        try:
+            result = kube.kubectl(*args, check=False, private=True, timeout=min(8, remaining))
+            evidence.artifact("private/operator-failure/" + name, result.stdout)
+            if result.returncode:
+                errors += 1
+                return None
+            return result.stdout
+        except Exception:
+            errors += 1
+            return None
+
+    def capture_json(name, *args):
+        value = capture(name, "get", *args, "-o", "json")
+        try:
+            return json.loads(value) if value is not None else {}
+        except (ValueError, TypeError):
+            return {}
+
+    pods = capture_json("pods.json", "pods")
+    cluster = capture_json("cluster.json", "vitesscluster/regression")
+    events = capture_json("events.json", "events")
+    capture_json("resources.json", "pvc,services,vitesskeyspaces,vitessshards")
+    capture_json("nodes.json", "nodes")
+    capture_json("system-pods.json", "pods", "-n", "kube-system")
+    capture_json("system-events.json", "events", "-n", "kube-system")
+    for index, pod in enumerate(pods.get("items", [])[:20]):
+        containers = pod.get("spec", {}).get("initContainers", []) + pod.get("spec", {}).get("containers", [])
+        for number, container in enumerate(containers[:8]):
+            for previous in (False, True):
+                args = ("--previous",) if previous else ()
+                capture(f"pod-{index}-container-{number}-{'previous' if previous else 'current'}.log",
+                        "logs", pod["metadata"]["name"], "-c", container["name"], "--tail=1000",
+                        "--limit-bytes=1048576", "--timestamps=true", *args)
+    summary = failure_status_summary(pods, cluster, events)
+    summary["capture"] = {"commands": commands, "errors": errors,
+                          "budgetExhausted": commands >= 64 or time.monotonic() >= deadline}
+    evidence.artifact("operator-status-summary.json", summary)
+
+
 def provision(harness, args):
     """Caller retains this environment through matrix and migration tests, then closes it."""
     from .fixtures import Backend, connect
@@ -228,10 +324,9 @@ def provision(harness, args):
                                    kube.get("vitesscluster/regression")["metadata"]["uid"])
     except BaseException:
         try:
-            kube.snapshot("operator-failure")
-            kube.kubectl("get", "events", "--sort-by=.lastTimestamp", check=False)
+            collect_operator_failure(kube)
         except Exception as error:
-            evidence.record("operator-failure-diagnostics", "failed", error=str(error))
+            evidence.record("operator-failure-diagnostics", "failed", error_type=type(error).__name__)
         try:
             kube.close()
         except Exception as error:
