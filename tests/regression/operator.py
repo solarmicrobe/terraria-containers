@@ -32,7 +32,8 @@ def cluster_resource(image=VITESS_IMAGE):
                 "cells": [{"name": "zone1", "gateway": {
                     "replicas": 1, "resources": resources,
                     "authentication": {"static": {"secret": {"name": "vitess-auth", "key": "users.json"}}},
-                    "extraFlags": {"ddl_strategy": "direct", "tablet_refresh_interval": "5s"}}}],
+                    "extraFlags": {"ddl_strategy": "direct", "tablet_refresh_interval": "5s",
+                                   "mysql_server_version": "8.0.43-Vitess"}}}],
                 "vitessDashboard": {"cells": ["zone1"], "replicas": 1, "resources": resources},
                 "keyspaces": [{"name": "tshock", "durabilityPolicy": "none", "turndownPolicy": "Immediate",
                     "vitessOrchestrator": {"resources": resources,
@@ -206,7 +207,8 @@ def provision(harness, args):
                         cursor.execute("DROP TABLE regression_operator_probe")
                     connection.commit()
                 break
-            except Exception:
+            except Exception as error:
+                evidence.artifact("operator-sql-probe-error.json", {"type":type(error).__name__, "error":str(error)})
                 if time.monotonic() >= deadline:
                     raise
                 time.sleep(3)

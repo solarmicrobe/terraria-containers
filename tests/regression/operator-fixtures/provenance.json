@@ -12,5 +12,6 @@
   "compatibility_sources": [
     "https://github.com/planetscale/vitess-operator/blob/v2.17.1/pkg/operator/vtorc/deployment.go#L201",
     "https://github.com/vitessio/vitess/blob/v24.0.3/changelog/24.0/24.0.0/summary.md"
-  ]
+  ],
+  "mysql_server_version": "8.0.43-Vitess; explicit compatibility banner avoids operator deriving a malformed version from immutable image digest; mysqld actual version observed 8.0.43"
 }
