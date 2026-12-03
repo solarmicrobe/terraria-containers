@@ -105,7 +105,8 @@ def main():
                    "-v", volume + ":/config", "-v", str(path) + ":/bootstrap:ro",
                    "-e", "DATABASE_PASSWORD=" + password, "--entrypoint", "python3",
                    args.image, "/bootstrap/configure.py")
-            docker("run", "-d", "-i", "--platform", "linux/amd64", "--name", game,
+            docker("run", "-d", "-i", "--platform", "linux/amd64", "--cap-drop=ALL",
+                   "--security-opt=no-new-privileges:true", "--name", game,
                    "--network", name, "-v", volume + ":/config", args.image,
                    "-world", "/config/worlds/smoke.wld", "-autocreate", "1", "-worldname", "smoke")
             ready()

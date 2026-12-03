@@ -34,7 +34,8 @@ def main():
     docker('volume','create',volume)
     try:
         environment=[argument for value in args.env for argument in ('--env',value)]
-        docker('run','-d','-i','--platform','linux/amd64','--name',name,'-v',volume+':/config',*environment,args.image,
+        docker('run','-d','-i','--platform','linux/amd64','--cap-drop=ALL',
+               '--security-opt=no-new-privileges:true','--name',name,'-v',volume+':/config',*environment,args.image,
                '-world','/config/worlds/smoke.wld','-autocreate','1','-worldname','smoke','-seed','smoke')
         logs=wait_ready(name,args.timeout)
         docker('stop','--time','45',name)
