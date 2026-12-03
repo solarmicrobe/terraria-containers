@@ -22,6 +22,7 @@ class OperatorContracts(unittest.TestCase):
         gateway = spec["cells"][0]["gateway"]
         self.assertEqual(gateway["authentication"]["static"]["secret"]["name"], "vitess-auth")
         self.assertEqual(gateway["extraFlags"]["ddl_strategy"], "direct")
+        self.assertRegex(gateway["extraFlags"]["mysql_server_version"], r"^8\.0\.\d+-Vitess$")
         self.assertNotIn("Password", json.dumps(resource))
         self.assertEqual(len(CHART_REVISION), 40)
         self.assertIn("CREATE USER 'vt_app'", (FIXTURES / "init_db.sql").read_text())

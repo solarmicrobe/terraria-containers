@@ -21,18 +21,18 @@ The registry destination is `ghcr.io/solarmicrobe/terraria-containers`; this che
 | vanilla | 1.4.5.7 | 1.4.5.7 | `vanilla-1.4.5.7` | `vanilla-1.4.5.7-r2` |
 | vanilla | 1.4.5.8 | 1.4.5.8 | `vanilla-1.4.5.8` | `vanilla-1.4.5.8-r2` |
 | vanilla | 1.4.6 | 1.4.6 | `vanilla-1.4.6` | `vanilla-1.4.6-r2` |
-| tshock | 5.0.0 | 1.4.4.7 | `tshock-5.0.0` | `tshock-5.0.0-r1` |
-| tshock | 5.1.1 | 1.4.4.8 | `tshock-5.1.1` | `tshock-5.1.1-r1` |
-| tshock | 5.1.2 | 1.4.4.8.1 | `tshock-5.1.2` | `tshock-5.1.2-r1` |
-| tshock | 5.1.3 | 1.4.4.9 | `tshock-5.1.3` | `tshock-5.1.3-r1` |
-| tshock | 5.2.0 | 1.4.4.9 | `tshock-5.2.0` | `tshock-5.2.0-r1` |
-| tshock | 5.2.1 | 1.4.4.9 | `tshock-5.2.1` | `tshock-5.2.1-r1` |
-| tshock | 5.2.2 | 1.4.4.9 | `tshock-5.2.2` | `tshock-5.2.2-r1` |
-| tshock | 5.2.3 | 1.4.4.9 | `tshock-5.2.3` | `tshock-5.2.3-r1` |
-| tshock | 5.2.4 | 1.4.4.9 | `tshock-5.2.4` | `tshock-5.2.4-r1` |
-| tshock | 6.0.0 | 1.4.5.5 | `tshock-6.0.0` | `tshock-6.0.0-r1` |
-| tshock | 6.1.0 | 1.4.5.6 | `tshock-6.1.0` | `tshock-6.1.0-r1` |
-| tshock | 6.2.1 | 1.4.5.8 | `tshock-6.2.1` | `tshock-6.2.1-r1` |
+| tshock | 5.0.0 | 1.4.4.7 | `tshock-5.0.0` | `tshock-5.0.0-r2` |
+| tshock | 5.1.1 | 1.4.4.8 | `tshock-5.1.1` | `tshock-5.1.1-r2` |
+| tshock | 5.1.2 | 1.4.4.8.1 | `tshock-5.1.2` | `tshock-5.1.2-r2` |
+| tshock | 5.1.3 | 1.4.4.9 | `tshock-5.1.3` | `tshock-5.1.3-r2` |
+| tshock | 5.2.0 | 1.4.4.9 | `tshock-5.2.0` | `tshock-5.2.0-r2` |
+| tshock | 5.2.1 | 1.4.4.9 | `tshock-5.2.1` | `tshock-5.2.1-r2` |
+| tshock | 5.2.2 | 1.4.4.9 | `tshock-5.2.2` | `tshock-5.2.2-r2` |
+| tshock | 5.2.3 | 1.4.4.9 | `tshock-5.2.3` | `tshock-5.2.3-r2` |
+| tshock | 5.2.4 | 1.4.4.9 | `tshock-5.2.4` | `tshock-5.2.4-r2` |
+| tshock | 6.0.0 | 1.4.5.5 | `tshock-6.0.0` | `tshock-6.0.0-r2` |
+| tshock | 6.1.0 | 1.4.5.6 | `tshock-6.1.0` | `tshock-6.1.0-r2` |
+| tshock | 6.2.1 | 1.4.5.8 | `tshock-6.2.1` | `tshock-6.2.1-r2` |
 
 <!-- END COMPATIBILITY -->
 

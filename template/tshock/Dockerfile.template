@@ -9,7 +9,7 @@ RUN mkdir /tmp/tshock /tshock && cd /tmp/tshock \
     && unzip -q server.zip \
     && find . -name '*.tar' -exec tar -xf '{}' \; \
     && server_dir="$(dirname "$(find . -type f -name TShock.Server -print -quit)")" \
-    && test -f "$server_dir/TShock.Server" && cp -a "$server_dir"/. /tshock/ \
+    && test -f "$server_dir/TShock.Server" && cp -a --no-preserve=ownership "$server_dir"/. /tshock/ \
     && chmod +x /tshock/TShock.Server && rm -rf /tmp/tshock
 COPY run-tshock.sh supervise.sh /tshock/
 RUN chmod +x /tshock/run-tshock.sh /tshock/supervise.sh \

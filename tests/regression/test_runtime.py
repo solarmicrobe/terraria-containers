@@ -85,6 +85,8 @@ class RuntimeTests(unittest.TestCase):
                 h.start_game(load_releases()[0],'owned-volume',create=False)
             args = e.docker.call_args.args
             self.assertNotIn('-autocreate',args)
+            self.assertIn('--cap-drop=ALL',args)
+            self.assertIn('--security-opt=no-new-privileges:true',args)
             self.assertIn('/config/worlds/regression.wld',args)
 
     def test_ssc_snapshot_detects_inventory_and_permission_changes(self):

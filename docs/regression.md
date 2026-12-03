@@ -21,7 +21,9 @@ Each container case generates a fresh world. External database cases may reuse a
 
 The standalone Vitess fixture and the actual operator fixture are separate cases. SQLite is covered by container and migration scenarios; it is not an extra external database case. The full command uses all five backends. Changing `--versions`, `--backends`, or the suite narrows coverage and produces a partial report.
 
-Account and group rows originate in TShock console commands. Representative server-side character and inventory rows are synthetic SQL fixtures. World identity, selected SQL state, restart persistence, transfer row verification, and backup/restore checks do not establish client login, gameplay, real player inventory fidelity, or backward downgrade safety. Migration scenarios stop writers and only restore databases and volumes created by the harness; this is not a production migration command.
+Account and group rows originate in TShock console commands. Representative server-side character and inventory rows are synthetic SQL fixtures. Docker game cases drop all capabilities and prevent privilege escalation to match the chart security context. The suite exposed foreign archive ownership on TShock runtime assets; revision 2 normalizes extracted ownership while preserving modes.
+
+World identity, selected SQL state, restart persistence, transfer row verification, and backup/restore checks do not establish client login, gameplay, real player inventory fidelity, or backward downgrade safety. Migration scenarios stop writers and only restore databases and volumes created by the harness; this is not a production migration command.
 
 ## Reproduce
 

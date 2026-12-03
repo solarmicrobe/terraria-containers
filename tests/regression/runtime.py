@@ -223,7 +223,8 @@ class Harness:
         name = name or self.unique('game')
         if not name.startswith(self.prefix): raise ValueError('Game container name is not owned')
         network = ['--network',backend.network] if backend and backend.network else []
-        self.evidence.docker('run','-d','-i','--platform','linux/amd64','--name',name,*network,
+        self.evidence.docker('run','-d','-i','--platform','linux/amd64',
+                             '--cap-drop=ALL','--security-opt=no-new-privileges:true','--name',name,*network,
                              '-v',volume+':/config',release.image,'-world','/config/worlds/regression.wld',
                              *(['-autocreate','1','-worldname','regression','-seed','regression'] if create else []))
         self.resources.append(('container',name))
