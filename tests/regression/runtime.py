@@ -220,7 +220,7 @@ class Harness:
         raise TimeoutError('Game did not report Server started')
 
     def console(self, name, line, private=False):
-        self.evidence.docker('exec',name,'bash','-c','cat > /proc/1/fd/3',input=line+'\n',private=private)
+        self.evidence.docker('exec','-i',name,'bash','-c','cat > /proc/1/fd/3',input=line+'\n',private=private)
 
     def stop_game(self, name):
         self.evidence.docker('stop','--time','60',name)

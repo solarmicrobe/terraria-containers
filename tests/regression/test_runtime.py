@@ -38,6 +38,13 @@ class RuntimeTests(unittest.TestCase):
             verify_coverage(evidence,set(),args)
             self.assertEqual('partial',json.loads((Path(directory)/'coverage.json').read_text())['scope'])
 
+    def test_console_attaches_stdin_for_command_delivery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            e = Evidence(directory); e.docker = Mock()
+            Harness(e).console('game','group add regression_group tshock.world.info')
+            self.assertEqual(('exec','-i','game','bash','-c','cat > /proc/1/fd/3'),e.docker.call_args.args)
+            self.assertEqual('group add regression_group tshock.world.info\n',e.docker.call_args.kwargs['input'])
+
     def test_manifest_numeric_sort_and_counts(self):
         releases = load_releases()
         self.assertEqual((9,12),(sum(r.flavor=='vanilla' for r in releases),sum(r.flavor=='tshock' for r in releases)))
