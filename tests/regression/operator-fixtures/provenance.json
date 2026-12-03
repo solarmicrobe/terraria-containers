@@ -1,0 +1,12 @@
+{
+  "chart_repository": "https://github.com/solarmicrobe/vitess-operator-helm-charts",
+  "chart_revision": "9fcc1639efead327e1f5db1d879a9e6030527ae5",
+  "chart_version": "0.16.0",
+  "operator_version": "v2.17.1",
+  "upstream_repository": "https://github.com/planetscale/vitess-operator",
+  "upstream_revision": "8c4942b499db68333090651e2b9cce2da2446e42",
+  "init_db_source": "test/endtoend/operator/101_initial_cluster.yaml:stringData.init_db.sql",
+  "init_db_sha256": "d1a8216d10179b65ca2cd1e47edd03adbf55f6615eacbd27d5eed92e362dc7b0",
+  "vitess_image_source": "upstream tagged e2e fixture; images resolved to immutable registry digests before deployment",
+  "node_image_source": "kind v0.33.0 release node v1.35.8"
+}
