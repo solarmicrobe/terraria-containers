@@ -1,0 +1,142 @@
+name: Prove mysqld AppArmor file access
+
+on:
+  workflow_dispatch:
+    inputs:
+      diagnostic_certificate:
+        description: Optional PEM public certificate for encrypted private failure evidence
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apparmor-probe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate optional public encryption certificate
+        env:
+          DIAGNOSTIC_CERTIFICATE: ${{ inputs.diagnostic_certificate }}
+        run: |
+          if [ -n "$DIAGNOSTIC_CERTIFICATE" ]; then
+            umask 077
+            printf '%s\n' "$DIAGNOSTIC_CERTIFICATE" > "$RUNNER_TEMP/operator-recipient.pem"
+            openssl x509 -in "$RUNNER_TEMP/operator-recipient.pem" -checkend 0 -noout
+          fi
+      - name: Freeze automatic updates on the disposable runner
+        run: |
+          python3 - <<'PYGUARD'
+          import json, os, pathlib, subprocess, time
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'regression-update-state.json'
+          timers = ['apt-daily.timer', 'apt-daily-upgrade.timer']
+          services = ['apt-daily.service', 'apt-daily-upgrade.service']
+          def state(unit):
+              output = subprocess.check_output(['systemctl', 'show', unit, '-p', 'ActiveState', '-p', 'UnitFileState'], text=True)
+              return dict(line.split('=', 1) for line in output.splitlines() if '=' in line)
+          before = {unit: state(unit) for unit in timers + services}
+          record = {'before': before, 'runtime_masks_attempted': [],
+                    'previously_active_timers': [unit for unit in timers if before[unit]['ActiveState'] == 'active']}
+          def save():
+              path.write_text(json.dumps(record, indent=2))
+          save()  # Preserve state before stopping or masking any unit.
+          subprocess.run(['sudo', 'systemctl', 'stop', *timers], check=True)
+          deadline = time.monotonic() + 900
+          while any(state(unit)['ActiveState'] not in ('inactive', 'failed') for unit in services):
+              if time.monotonic() >= deadline:
+                  raise SystemExit('Automatic package operation did not finish within 15 minutes; it was not killed')
+              time.sleep(5)
+          for unit in timers + services:
+              if before[unit]['UnitFileState'] in ('masked', 'masked-runtime'):
+                  continue
+              record['runtime_masks_attempted'].append(unit)
+              save()  # Cleanup can undo a partial mask command failure.
+              subprocess.run(['sudo', 'systemctl', 'mask', '--runtime', unit], check=True)
+          record['after'] = {unit: state(unit) for unit in timers + services}
+          save()
+          for value in record['after'].values():
+              assert value['UnitFileState'] in ('masked', 'masked-runtime')
+              assert value['ActiveState'] in ('inactive', 'failed')
+          PYGUARD
+      - name: Prepare ephemeral runner capacity
+        run: |
+          # These are unused preinstalled SDKs on this disposable GitHub VM.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          free -h
+          df -h . /var/lib/docker
+          python3 - <<'PY'
+          import pathlib, shutil
+          memory_kib = int(next(line.split()[1] for line in pathlib.Path('/proc/meminfo').read_text().splitlines() if line.startswith('MemTotal:')))
+          if memory_kib < 15 * 1024 * 1024:
+              raise SystemExit('Full operator regression requires at least 15 GiB available host RAM capacity')
+          if shutil.disk_usage('/var/lib/docker').free < 40 * 1024**3:
+              raise SystemExit('Full regression requires at least 40 GiB free Docker storage; use the documented disposable VM procedure')
+          PY
+      - name: Install checksum-verified fixture tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/regression-tools"
+          cd "$RUNNER_TEMP/regression-tools"
+          curl --fail --location --retry 3 -o kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64
+          echo 'aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind' | sha256sum --check
+          curl --fail --location --retry 3 -o kubectl https://dl.k8s.io/release/v1.35.8/bin/linux/amd64/kubectl
+          echo '874d5e72dbb819f43cff16bcd1e4f8bac5b7f2361fe1e55049b0a6c676fb0cbf  kubectl' | sha256sum --check
+          chmod 0755 kind kubectl
+          echo "$RUNNER_TEMP/regression-tools" >> "$GITHUB_PATH"
+      - name: Prove denial, scoped removal, read success, and restored denial
+        run: python3 .github/scripts/apparmor_probe.py probe --evidence "$RUNNER_TEMP/apparmor-probe"
+      - name: Always restore the exact mysqld profile after a partial probe
+        if: always()
+        run: python3 .github/scripts/apparmor_probe.py restore --evidence "$RUNNER_TEMP/apparmor-probe"
+      - name: Encrypt private failure diagnostics when a certificate was supplied
+        if: always() && inputs.diagnostic_certificate != ''
+        run: |
+          if [ -d "$RUNNER_TEMP/apparmor-probe/private/apparmor-probe" ]; then
+            umask 077
+            trap 'rm -f "$RUNNER_TEMP/operator-private.tar.gz" "$RUNNER_TEMP/operator-private.cms.tmp"' EXIT
+            tar -C "$RUNNER_TEMP/apparmor-probe/private" -czf "$RUNNER_TEMP/operator-private.tar.gz" apparmor-probe
+            openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/operator-private.tar.gz" \
+              -out "$RUNNER_TEMP/operator-private.cms.tmp" -outform DER "$RUNNER_TEMP/operator-recipient.pem"
+            mv "$RUNNER_TEMP/operator-private.cms.tmp" "$RUNNER_TEMP/operator-private.cms"
+          fi
+      - name: Upload typed AppArmor proof only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apparmor-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/apparmor-probe/apparmor-probe-summary.json
+      - name: Upload encrypted private diagnostics only
+        if: always() && inputs.diagnostic_certificate != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apparmor-private-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 3
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/operator-private.cms
+      - name: Restore automatic update scheduling
+        if: always()
+        run: |
+          python3 - <<'PYRESTORE'
+          import json, os, pathlib, subprocess
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'regression-update-state.json'
+          if path.exists():
+              record = json.loads(path.read_text())
+              allowed = {'apt-daily.timer', 'apt-daily-upgrade.timer', 'apt-daily.service', 'apt-daily-upgrade.service'}
+              for unit in record['runtime_masks_attempted']:
+                  assert unit in allowed
+                  subprocess.run(['sudo', 'systemctl', 'unmask', '--runtime', unit], check=True)
+              for unit in record['previously_active_timers']:
+                  assert unit in {'apt-daily.timer', 'apt-daily-upgrade.timer'}
+                  subprocess.run(['sudo', 'systemctl', 'reset-failed', unit], check=False)
+                  subprocess.run(['sudo', 'systemctl', 'start', unit], check=True)
+          PYRESTORE
