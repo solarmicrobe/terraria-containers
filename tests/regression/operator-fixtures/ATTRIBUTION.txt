@@ -1,0 +1,7 @@
+init_db.sql is copied unchanged from the Vitess Operator project:
+https://github.com/planetscale/vitess-operator/blob/8c4942b499db68333090651e2b9cce2da2446e42/test/endtoend/operator/101_initial_cluster.yaml
+Source location: stringData.init_db.sql
+
+Distributed under the Apache License, Version 2.0.
+The exact pinned upstream license is included as LICENSE.vitess-operator.
+No NOTICE file was present in the pinned upstream repository tree.

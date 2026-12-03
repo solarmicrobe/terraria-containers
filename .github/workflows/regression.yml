@@ -19,6 +19,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Freeze automatic updates on the disposable runner
+        run: |
+          python3 - <<'PYGUARD'
+          import json, os, pathlib, subprocess, time
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'regression-update-state.json'
+          timers = ['apt-daily.timer', 'apt-daily-upgrade.timer']
+          services = ['apt-daily.service', 'apt-daily-upgrade.service']
+          def state(unit):
+              output = subprocess.check_output(['systemctl', 'show', unit, '-p', 'ActiveState', '-p', 'UnitFileState'], text=True)
+              return dict(line.split('=', 1) for line in output.splitlines() if '=' in line)
+          before = {unit: state(unit) for unit in timers + services}
+          record = {'before': before, 'runtime_masks_attempted': [],
+                    'previously_active_timers': [unit for unit in timers if before[unit]['ActiveState'] == 'active']}
+          def save():
+              path.write_text(json.dumps(record, indent=2))
+          save()  # Preserve state before stopping or masking any unit.
+          subprocess.run(['sudo', 'systemctl', 'stop', *timers], check=True)
+          deadline = time.monotonic() + 900
+          while any(state(unit)['ActiveState'] not in ('inactive', 'failed') for unit in services):
+              if time.monotonic() >= deadline:
+                  raise SystemExit('Automatic package operation did not finish within 15 minutes; it was not killed')
+              time.sleep(5)
+          for unit in timers + services:
+              if before[unit]['UnitFileState'] in ('masked', 'masked-runtime'):
+                  continue
+              record['runtime_masks_attempted'].append(unit)
+              save()  # Cleanup can undo a partial mask command failure.
+              subprocess.run(['sudo', 'systemctl', 'mask', '--runtime', unit], check=True)
+          record['after'] = {unit: state(unit) for unit in timers + services}
+          save()
+          for value in record['after'].values():
+              assert value['UnitFileState'] in ('masked', 'masked-runtime')
+              assert value['ActiveState'] in ('inactive', 'failed')
+          PYGUARD
       - name: Prepare ephemeral runner capacity
         run: |
           # These are unused preinstalled SDKs on this disposable GitHub VM.
@@ -72,3 +106,21 @@ jobs:
             ${{ runner.temp }}/regression-evidence/source-files.json
             ${{ runner.temp }}/regression-evidence/source-revision.json
             ${{ runner.temp }}/regression-evidence/results.json
+            ${{ runner.temp }}/regression-update-state.json
+      - name: Restore automatic update scheduling
+        if: always()
+        run: |
+          python3 - <<'PYRESTORE'
+          import json, os, pathlib, subprocess
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'regression-update-state.json'
+          if path.exists():
+              record = json.loads(path.read_text())
+              allowed = {'apt-daily.timer', 'apt-daily-upgrade.timer', 'apt-daily.service', 'apt-daily-upgrade.service'}
+              for unit in record['runtime_masks_attempted']:
+                  assert unit in allowed
+                  subprocess.run(['sudo', 'systemctl', 'unmask', '--runtime', unit], check=True)
+              for unit in record['previously_active_timers']:
+                  assert unit in {'apt-daily.timer', 'apt-daily-upgrade.timer'}
+                  subprocess.run(['sudo', 'systemctl', 'reset-failed', unit], check=False)
+                  subprocess.run(['sudo', 'systemctl', 'start', unit], check=True)
+          PYRESTORE

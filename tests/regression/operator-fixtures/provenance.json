@@ -13,5 +13,12 @@
     "https://github.com/planetscale/vitess-operator/blob/v2.17.1/pkg/operator/vtorc/deployment.go#L201",
     "https://github.com/vitessio/vitess/blob/v24.0.3/changelog/24.0/24.0.0/summary.md"
   ],
-  "mysql_server_version": "8.0.43-Vitess; explicit compatibility banner avoids operator deriving a malformed version from immutable image digest; mysqld actual version observed 8.0.43"
+  "mysql_server_version": "8.0.43-Vitess; explicit compatibility banner avoids operator deriving a malformed version from immutable image digest; mysqld actual version observed 8.0.43",
+  "license": {
+    "spdx": "Apache-2.0",
+    "upstream_url": "https://raw.githubusercontent.com/planetscale/vitess-operator/8c4942b499db68333090651e2b9cce2da2446e42/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "local_file": "LICENSE.vitess-operator",
+    "notice": "No NOTICE file in the exact pinned upstream repository recursive tree (untruncated API result)"
+  }
 }
