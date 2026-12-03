@@ -77,9 +77,10 @@ def database(harness, kind):
         init.chmod(0o444)
         mounts = ['-v',str(init)+':/docker-entrypoint-initdb.d/fixture.sql:ro']
         options = ['--mysql-native-password=ON']
-    e.docker('run','-d','--platform','linux/amd64','--name',name,'--network',network,
+    e.docker('create','--platform','linux/amd64','--name',name,'--network',network,
              '-p',f'127.0.0.1::{port}','--env-file',str(env_file),*mounts,images[kind],*options)
     harness.resources.append(('container',name))
+    e.docker('start',name)
     binding = json.loads(e.docker('inspect','--format','{{json .NetworkSettings.Ports}}',name).stdout)
     host_port = int(binding[f'{port}/tcp'][0]['HostPort'])
     backend = Backend(kind,name,name,port,'127.0.0.1',host_port,'tshock',

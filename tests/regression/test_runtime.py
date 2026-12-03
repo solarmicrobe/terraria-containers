@@ -95,11 +95,53 @@ class RuntimeTests(unittest.TestCase):
             h = Harness(e); h.wait_ready = Mock()
             with patch('regression.fixtures.configure_game'):
                 h.start_game(load_releases()[0],'owned-volume',create=False)
-            args = e.docker.call_args.args
+            args = e.docker.call_args_list[0].args
+            self.assertEqual('create',args[0])
+            self.assertEqual('start',e.docker.call_args_list[1].args[0])
             self.assertNotIn('-autocreate',args)
             self.assertIn('--cap-drop=ALL',args)
             self.assertIn('--security-opt=no-new-privileges:true',args)
             self.assertIn('/config/worlds/regression.wld',args)
+
+    def test_failed_game_start_cleans_created_container_before_volume(self):
+        with tempfile.TemporaryDirectory() as directory:
+            e = Evidence(directory)
+            def docker(*args,**kwargs):
+                if args[0]=='start': raise RuntimeError('OCI cgroup start failed')
+                return subprocess.CompletedProcess(args,0,'created-id')
+            e.docker = Mock(side_effect=docker); h = Harness(e); volume = h.volume()
+            with patch('regression.fixtures.configure_game'):
+                with self.assertRaisesRegex(RuntimeError,'OCI cgroup'): h.start_game(load_releases()[0],volume)
+            name = h.resources[-1][1]
+            h.cleanup()
+            self.assertEqual(('rm','-fv',name),e.docker.call_args_list[-2].args)
+            self.assertEqual(('volume','rm',volume),e.docker.call_args_list[-1].args)
+
+    def test_failed_database_start_cleans_created_container_before_network(self):
+        from .fixtures import database
+        with tempfile.TemporaryDirectory() as directory:
+            e = Evidence(directory)
+            def docker(*args,**kwargs):
+                if args[0]=='start': raise RuntimeError('OCI cgroup start failed')
+                return subprocess.CompletedProcess(args,0,'created-id')
+            e.docker = Mock(side_effect=docker); h = Harness(e)
+            with self.assertRaisesRegex(RuntimeError,'OCI cgroup'): database(h,'vitess')
+            network = h.resources[0][1]; name = h.resources[1][1]
+            h.cleanup()
+            self.assertEqual(('rm','-fv',name),e.docker.call_args_list[-2].args)
+            self.assertEqual(('network','rm',network),e.docker.call_args_list[-1].args)
+
+    def test_failed_create_does_not_remove_preexisting_container_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            e = Evidence(directory); e.docker = Mock(side_effect=RuntimeError('name already exists'))
+            h = Harness(e); name = h.prefix+'-existing'
+            with patch('regression.fixtures.configure_game'):
+                with self.assertRaisesRegex(RuntimeError,'name already exists'):
+                    h.start_game(load_releases()[0],'unused-volume',name=name)
+            h.cleanup()
+            self.assertEqual([],h.resources)
+            self.assertEqual(1,e.docker.call_count)
+            self.assertEqual('create',e.docker.call_args.args[0])
 
     def test_ssc_snapshot_detects_inventory_and_permission_changes(self):
         db = sqlite3.connect(':memory:')
