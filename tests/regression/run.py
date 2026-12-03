@@ -103,7 +103,6 @@ def main(argv=None):
     try:
         if args.suite in ('build','all'):
             for release in releases: evidence.case('build/'+release.flavor+'/'+release.version,lambda r=release:harness.reuse_image(r,args.reuse_images_from) if args.reuse_images_from else harness.build(r))
-        if args.suite in ('container','all'): run_containers(harness,releases)
         backend = None
         if args.operator_backend:
             raise ValueError('External backend descriptors are diagnostic only; provision an owned operator fixture for regression')
@@ -112,6 +111,7 @@ def main(argv=None):
             module = importlib.import_module('.operator',__package__)
             operator = module.run(harness,releases,args)
             backend = operator.backend
+        if args.suite in ('container','all'): run_containers(harness,releases)
         if args.suite in ('database','all'): run_databases(harness,releases,args.backends,backend,
                           reset_operator=operator.reset_database if operator is not None else None)
         if args.suite in ('migrations','all'):

@@ -131,6 +131,7 @@ class Harness:
         self.resources = []
         self.game_volumes = {}
         self.counter = 0
+        self.world_templates = {}
 
     def unique(self, suffix):
         self.counter += 1
@@ -190,6 +191,31 @@ class Harness:
             raise AssertionError('Prebuilt image source label differs: '+release.image)
         self.evidence.artifact('build/'+release.flavor+'-'+release.version+'-reused.json',
                               {'prebuild':record,'verified_context_sha256':files,'image':info})
+
+    def template_key(self, release):
+        return release.flavor+'/'+release.version
+
+    def load_world_template(self, release, volume):
+        path = self.world_templates.get(self.template_key(release))
+        if path is None:
+            return None
+        self.evidence.docker('run','--rm','--entrypoint','/bin/sh',
+            '-v',str(path)+':/template:ro','-v',volume+':/config',release.image,
+            '-c','mkdir -p /config/worlds; cp /template /config/worlds/regression.wld; chmod 600 /config/worlds/regression.wld')
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def save_world_template(self, release, container):
+        key = self.template_key(release)
+        if key in self.world_templates:
+            return
+        path = self.evidence.path/'private/world-templates'/release.flavor/(release.version+'.wld')
+        path.parent.mkdir(parents=True,exist_ok=True)
+        self.evidence.docker('cp',container+':/config/worlds/regression.wld',str(path))
+        path.chmod(0o600)
+        self.world_templates[key] = path
+        self.evidence.artifact('world-templates/'+release.flavor+'-'+release.version+'.json',
+            {'source_container':container,'release':release.manifest,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
+             'scope':'world file only; no configuration or database copied'})
 
     def start_game(self, release, volume, backend=None, create=True, name=None):
         from .fixtures import configure_game

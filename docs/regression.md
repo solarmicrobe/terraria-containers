@@ -17,6 +17,8 @@ The current manifest contains nine vanilla and twelve TShock releases. A full se
 | 24 backend moves | Every TShock release: SQLite → MySQL → operator-managed Vitess |
 | 5 operator/chart cases | Operator reconciliation, baseline/latest TShock, latest vanilla, and latest TShock with bundled MariaDB |
 
+Each container case generates a fresh world. External database cases may reuse a verified world-only template from that same release; each still initializes fresh database state, writes account/group and synthetic SSC fixtures, and checks reload persistence. The result records the world origin and template hash.
+
 The standalone Vitess fixture and the actual operator fixture are separate cases. SQLite is covered by container and migration scenarios; it is not an extra external database case. The full command uses all five backends. Changing `--versions`, `--backends`, or the suite narrows coverage and produces a partial report.
 
 Account and group rows originate in TShock console commands. Representative server-side character and inventory rows are synthetic SQL fixtures. World identity, selected SQL state, restart persistence, transfer row verification, and backup/restore checks do not establish client login, gameplay, real player inventory fidelity, or backward downgrade safety. Migration scenarios stop writers and only restore databases and volumes created by the harness; this is not a production migration command.

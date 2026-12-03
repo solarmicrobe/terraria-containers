@@ -4,7 +4,8 @@ from .fixtures import database, seed_state, snapshot_state, assert_snapshot
 
 def fresh_start(harness, release, backend=None):
     volume = harness.volume()
-    game = harness.start_game(release,volume,backend)
+    template = harness.load_world_template(release,volume) if backend else None
+    game = harness.start_game(release,volume,backend,create=template is None)
     if release.flavor == 'tshock':
         expected = seed_state(harness,release,game,backend,volume)  # stops game
     else:
@@ -17,7 +18,10 @@ def fresh_start(harness, release, backend=None):
         raise AssertionError('Logical world identity changed across restart')
     if release.flavor == 'tshock':
         assert_snapshot(expected,snapshot_state(harness,release,backend,volume))
+    harness.save_world_template(release,restored)
     return {'world':identity,'image':release.image,
+            'world_origin':'verified world-only template' if template else 'fresh generation',
+            'template_sha256':template,
             'backend':backend.kind if backend else 'sqlite' if release.flavor=='tshock' else 'none'}
 
 
