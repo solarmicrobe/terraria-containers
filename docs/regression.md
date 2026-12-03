@@ -61,6 +61,7 @@ The CI artifact uploads only those six JSON summary files, with 14-day retention
 
 - `fixtures.lock.json` pins MySQL, MariaDB, and standalone Vitess images by digest; Python requirements are version and hash locked.
 - The actual operator chart is `solarmicrobe/vitess-operator-helm-charts` revision `9fcc1639efead327e1f5db1d879a9e6030527ae5`, chart `0.16.0`, operator `v2.17.1`. Its upstream CRD/init provenance is recorded under `tests/regression/operator-fixtures/`. This suite adds no Terraria operator.
+- Actual provisioning exposed a stale upstream tagged example: operator `v2.17.1` emits VTOrc `--cell`, which Vitess 23 rejects. The fixture selects Vitess `24.0.3-mysql80`, where that flag was introduced; source links are retained in fixture provenance. This pairing still needs successful runtime reconciliation to count as verified.
 - kind uses a pinned Kubernetes `1.35.8` node digest. Operator/Vitess runtime images are resolved to registry digests before deployment and retained in local evidence.
 - The operator fixture uses an isolated unsharded keyspace, a primary route, and two tablets. It verifies the user-owned chart reconciliation and representative Terraria Helm restarts. It does not cover every Vitess topology, shard migration, failover, backup service, or production capacity policy.
 - The MySQL 8.4 fixture enables `mysql_native_password` compatibility for historical TShock clients. Production TLS, hardened authentication, and credentials rotation remain unverified.

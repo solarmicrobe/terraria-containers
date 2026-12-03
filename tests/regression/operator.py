@@ -14,7 +14,7 @@ CHART_REPOSITORY = "https://github.com/solarmicrobe/vitess-operator-helm-charts.
 CHART_REVISION = "9fcc1639efead327e1f5db1d879a9e6030527ae5"
 UPSTREAM_REVISION = "8c4942b499db68333090651e2b9cce2da2446e42"
 NODE_IMAGE = "kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0"
-VITESS_IMAGE = "vitess/lite:v23.0.6-mysql80"
+VITESS_IMAGE = "vitess/lite:v24.0.3-mysql80"
 FIXTURES = Path(__file__).with_name("operator-fixtures")
 
 
@@ -132,7 +132,7 @@ def provision(harness, args):
     evidence.artifact("operator-source.json", {"repository": CHART_REPOSITORY, "revision": actual,
         "upstream_revision": UPSTREAM_REVISION, "chart": "0.16.0", "operator": "v2.17.1", "crds": crds,
         "node_image": NODE_IMAGE, "vitess_image": VITESS_IMAGE,
-        "compatibility_note": "v2.17.1 upstream table has no explicit v2.17 row; tagged e2e uses v23.0.6-mysql80"})
+        "compatibility_note": "v2.17.1 emits vtorc --cell; Vitess 23 rejects it, so this fixture uses Vitess 24 where the flag was introduced"})
     name = "terraria-regression-" + secrets.token_hex(4)
     kube = Kubernetes(evidence, name, evidence.path / "kubeconfig")
     try:

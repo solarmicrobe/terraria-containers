@@ -7,6 +7,10 @@
   "upstream_revision": "8c4942b499db68333090651e2b9cce2da2446e42",
   "init_db_source": "test/endtoend/operator/101_initial_cluster.yaml:stringData.init_db.sql",
   "init_db_sha256": "d1a8216d10179b65ca2cd1e47edd03adbf55f6615eacbd27d5eed92e362dc7b0",
-  "vitess_image_source": "upstream tagged e2e fixture; images resolved to immutable registry digests before deployment",
-  "node_image_source": "kind v0.33.0 release node v1.35.8"
+  "vitess_image_source": "Vitess 24.0.3-mysql80 selected after actual operator v2.17.1 emitted --cell, rejected by stale tagged e2e Vitess 23 fixture; image resolved to immutable digest before deployment",
+  "node_image_source": "kind v0.33.0 release node v1.35.8",
+  "compatibility_sources": [
+    "https://github.com/planetscale/vitess-operator/blob/v2.17.1/pkg/operator/vtorc/deployment.go#L201",
+    "https://github.com/vitessio/vitess/blob/v24.0.3/changelog/24.0/24.0.0/summary.md"
+  ]
 }
