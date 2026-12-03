@@ -242,12 +242,14 @@ def run(harness, releases, args):
     try:
         selected = [r for r in releases if r.flavor == "tshock"]
         chart = Path(__file__).resolve().parents[2] / "charts/terraria"
-        for release in (selected[0], selected[-1]):
+        for release in selected[:1] + selected[-1:] if len(selected)>1 else selected:
             environment.reset_database()
             restart_chart(environment.kube, release, chart, environment.backend)
-        vanilla = [r for r in releases if r.flavor == "vanilla"][-1]
-        restart_chart(environment.kube, vanilla, chart)
-        restart_chart(environment.kube, selected[-1], chart, bundled=True)
+        vanilla = [r for r in releases if r.flavor == "vanilla"]
+        if vanilla:
+            restart_chart(environment.kube, vanilla[-1], chart)
+        if selected:
+            restart_chart(environment.kube, selected[-1], chart, bundled=True)
         environment.reset_database()
         return environment
     except BaseException:

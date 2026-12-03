@@ -85,7 +85,7 @@ class Kubernetes:
 def chart_values(release, backend=None, bundled=False):
     values = {"flavor": release.flavor, "version": release.version,
               "fullnameOverride": "game", "image": {"repository": "terraria-regression",
-              "pullPolicy": "Never"}, "world": {"name": "regression", "seed": "73129"},
+              "pullPolicy": "Never", "tag": release.image.split(":",1)[1]}, "world": {"name": "regression", "seed": "73129"},
               "persistence": {"size": "1Gi"},
               "resources": {"requests": {"cpu": "100m", "memory": "256Mi"},
                             "limits": {"memory": "2Gi"}}}
@@ -100,12 +100,29 @@ def chart_values(release, backend=None, bundled=False):
     return values
 
 
+def wait_game(kube, timeout=600):
+    deadline = time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        pods = kube.get("pods", "-l", "app.kubernetes.io/instance=game,app.kubernetes.io/name=terraria")["items"]
+        if len(pods)==1:
+            pod = pods[0]
+            logs = kube.kubectl("logs", pod["metadata"]["name"], "-c", "game", check=False).stdout
+            statuses = pod.get("status",{}).get("containerStatuses",[])
+            if any(c.get("state",{}).get("terminated") for c in statuses):
+                raise RuntimeError("Chart game terminated before ready: "+logs[-3000:])
+            if "Server started" in logs:
+                return
+        time.sleep(2)
+    raise TimeoutError("Chart game did not report Server started")
+
+
 def restart_chart(kube, release, chart, backend=None, bundled=False):
     """Prove chart world/PVC continuity and SQL writes across a real pod replacement."""
     kube.evidence.command("kind", "load", "docker-image", "--name", kube.cluster, release.image)
     values = chart_values(release, backend, bundled)
     kube.helm("upgrade", "--install", "game", str(chart), "-f", "-", "--wait", "--timeout", "12m",
               input=json.dumps(values))
+    wait_game(kube)
     if bundled:
         import base64
         from .fixtures import Backend
@@ -157,6 +174,7 @@ def restart_chart(kube, release, chart, backend=None, bundled=False):
             connection.commit()
     kube.kubectl("rollout", "restart", "deployment/game")
     kube.kubectl("rollout", "status", "deployment/game", "--timeout=12m")
+    wait_game(kube)
     after = identity()
     new_pod = kube.get("pods", "-l", "app.kubernetes.io/instance=game,app.kubernetes.io/name=terraria")["items"][0]
     if new_pod["metadata"]["uid"] == old_uid or before != after:

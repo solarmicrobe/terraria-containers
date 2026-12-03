@@ -174,12 +174,24 @@ def run(harness, releases, args, operator_backend=None, operator_reset=None):
             operator_reset()
             return operator_backend
         return fixtures.database(h, kind)
-    run_upgrade_chain(harness, ordered(releases, 'vanilla'))
+    checkpoint = len(harness.resources)
+    try:
+        run_upgrade_chain(harness, ordered(releases, 'vanilla'))
+    finally:
+        harness.cleanup_since(checkpoint)
     tshock = ordered(releases, 'tshock')
     for kind in kinds:
-        backend = None if kind == 'sqlite' else factory(harness, kind)
-        run_upgrade_chain(harness, tshock, backend)
+        checkpoint = len(harness.resources)
+        try:
+            backend = None if kind == 'sqlite' else factory(harness, kind)
+            run_upgrade_chain(harness, tshock, backend)
+        finally:
+            harness.cleanup_since(checkpoint)
     target = 'operator' if 'operator' in kinds else 'vitess'
     if {'sqlite', 'mysql', target} <= set(kinds):
         for release in tshock:
-            run_backend_moves(harness, release, factory, target)
+            checkpoint = len(harness.resources)
+            try:
+                run_backend_moves(harness, release, factory, target)
+            finally:
+                harness.cleanup_since(checkpoint)

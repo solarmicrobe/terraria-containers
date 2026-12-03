@@ -170,6 +170,11 @@ class Harness:
         record = matches[0]
         directory = ROOT / 'containers' / release.flavor / release.version
         files = {}
+        tracked = self.evidence.command('git','-C',str(ROOT),'ls-tree','-r','--name-only',
+                       record['sourceCommit'],'--',str(directory.relative_to(ROOT))).stdout.splitlines()
+        actual = [str(p.relative_to(ROOT)) for p in sorted(directory.rglob('*')) if p.is_file()]
+        if sorted(tracked) != actual:
+            raise AssertionError('Prebuild source context file set differs: '+release.image)
         for path in sorted(directory.rglob('*')):
             if not path.is_file(): continue
             relative = str(path.relative_to(ROOT))

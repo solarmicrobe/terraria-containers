@@ -130,6 +130,10 @@ def main(argv=None):
         return 0
     except Exception as error:
         evidence.record('suite/'+args.suite,'fail',error=str(error))
+        try:
+            verify_coverage(evidence,expected,args)
+        except AssertionError:
+            pass  # Preserve the triggering exception; coverage retains all missing cases.
         raise
     finally:
         harness.cleanup()

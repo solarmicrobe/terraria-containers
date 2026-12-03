@@ -94,7 +94,7 @@ python3 -m unittest discover -s tests/chart -v
 python3 bin/02-update-readme
 ```
 
-Pull requests validate the manifest, generated files, configuration profiles, chart renderings, and changed container builds. Relevant changes also test the bundled MariaDB configuration with baseline and newer TShock runtimes. Container builds run a startup/save/restart smoke check before publication. The external Vitess test is available as a separate manual workflow. See [verification evidence and limitations](docs/verification.md); these checks do not replace gameplay testing or database upgrade testing.
+Pull requests validate the manifest, generated files, configuration profiles, chart renderings, and changed container builds. Relevant changes also test the bundled MariaDB configuration with baseline and newer TShock runtimes. Container builds run a startup/save/restart smoke check before publication. The external Vitess test is available as a separate manual workflow. The [full manifest regression suite](docs/regression.md) provides an opt-in all-version, actual Vitess operator, and forward-migration workflow. See [verification evidence and limitations](docs/verification.md); these checks do not replace gameplay testing or database upgrade testing.
 
 Publishing a non-prerelease GitHub release triggers the corresponding workflow:
 
