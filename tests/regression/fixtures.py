@@ -68,7 +68,9 @@ def database(harness, kind):
         # dependency-free PyMySQL test client use it only inside this owned fixture.
         init = e.path / (name+'-init.sql')
         init.write_text("ALTER USER 'tshock'@'%' IDENTIFIED WITH mysql_native_password BY '"+password+"';\n")
-        init.chmod(0o600)
+        # The entrypoint reads as mysql, not host uid; the enclosing evidence
+        # directory remains 0700 and the bind mount itself is read-only.
+        init.chmod(0o444)
         mounts = ['-v',str(init)+':/docker-entrypoint-initdb.d/fixture.sql:ro']
         options = ['--mysql-native-password=ON']
     e.docker('run','-d','--platform','linux/amd64','--name',name,'--network',network,
@@ -85,7 +87,11 @@ def database(harness, kind):
             with connect(backend) as db:
                 with db.cursor() as cursor: cursor.execute('SELECT 1')
             break
-        except Exception:
+        except Exception as error:
+            state = json.loads(e.docker('inspect','--format','{{json .State}}',name).stdout)
+            if not state['Running']:
+                e.artifact(f'databases/{name}.log',e.docker('logs',name,check=False).stdout)
+                raise RuntimeError(kind+' fixture exited before readiness') from error
             if time.monotonic()>deadline:
                 e.artifact(f'databases/{name}.log',e.docker('logs',name,check=False).stdout)
                 raise TimeoutError(kind+' fixture failed readiness') from None
