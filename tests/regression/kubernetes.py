@@ -85,7 +85,7 @@ class Kubernetes:
 def chart_values(release, backend=None, bundled=False):
     values = {"flavor": release.flavor, "version": release.version,
               "fullnameOverride": "game", "image": {"repository": "terraria-regression",
-              "pullPolicy": "Never", "tag": release.image.split(":",1)[1]}, "world": {"name": "regression", "seed": "73129"},
+              "pullPolicy": "Never"}, "world": {"name": "regression", "seed": "73129"},
               "persistence": {"size": "1Gi"},
               "resources": {"requests": {"cpu": "100m", "memory": "256Mi"},
                             "limits": {"memory": "2Gi"}}}
